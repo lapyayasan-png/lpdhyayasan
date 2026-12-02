@@ -80,14 +80,18 @@ let currentProfil = null, currentIdSppg = '';
 function normalizeKey(k){ return k==null?'':String(k).trim(); }
 function normSppg(k){ return normalizeKey(k).toUpperCase(); }
 function isSuperuser(){ return currentProfil && currentProfil.role === 'superuser'; }
+function hasAllSppgAccess(){
+  const role = currentProfil && currentProfil.role;
+  return role === 'superuser' || role === 'admin';
+}
 
-async function initSppgFilterForSuperuser(sppgMasterRows = [], fallbackRows = []){
+async function initSppgFilterForAllAccess(sppgMasterRows = [], fallbackRows = []){
   const wrapper = document.getElementById('filterSppgWrapper');
   const select = document.getElementById('filterSppg');
   const searchWrap = document.getElementById('searchBarangWrapper');
   if(!wrapper || !select) return;
 
-  if(!isSuperuser()){
+  if(!hasAllSppgAccess()){
     wrapper.classList.add('hidden');
     if(searchWrap){
       searchWrap.classList.remove('md:col-span-4');
@@ -151,7 +155,7 @@ async function checkAuthAndLoad(){
   document.getElementById('userName').textContent = displayName;
   document.getElementById('userAvatar').textContent = displayName.charAt(0).toUpperCase();
   const roleText = {superuser:'Superuser',admin:'Admin',ka_plo_pic:'KA PLO / PIC',asistenlapangan:'Asisten Lapangan'}[profil.role] || 'Aktif';
-  document.getElementById('userRoleLabel').textContent = (!isSuperuser() && currentIdSppg) ? `${roleText} (${currentIdSppg})` : roleText;
+  document.getElementById('userRoleLabel').textContent = (!hasAllSppgAccess() && currentIdSppg) ? `${roleText} (${currentIdSppg})` : roleText;
 
   if(!izinHalaman.can_add) document.getElementById('btnTambahBarang').style.display='none';
   if(!izinHalaman.can_delete) document.getElementById('thCheckbox').style.display='none';
@@ -163,27 +167,27 @@ async function checkAuthAndLoad(){
     const b = document.getElementById('badgeApprove');
     if(b && c>0){ b.textContent=c; b.classList.remove('hidden'); }
   }
-  await initSppgFilterForSuperuser();
+  await initSppgFilterForAllAccess();
   await fetchSuplierList(); await fetchBarangData(); loadSppgOptions();
 }
 async function loadSppgOptions(){
   const { data } = await _supabase.rpc('list_master_sppg');
   const dl = document.getElementById('listSppg');
-  const filteredSppg = (!isSuperuser() && currentIdSppg)
+  const filteredSppg = (!hasAllSppgAccess() && currentIdSppg)
     ? (data || []).filter(s => normalizeKey(s.idsppg) === currentIdSppg)
     : (data || []);
   if(dl){
     dl.innerHTML = filteredSppg.map(s=>`<option value="${s.idsppg||''}">${s.namasppg||''}</option>`).join('');
   }
-  if(isSuperuser()){
-    await initSppgFilterForSuperuser(data || [], allBarangData);
+  if(hasAllSppgAccess()){
+    await initSppgFilterForAllAccess(data || [], allBarangData);
   }
 }
 async function fetchSuplierList(){
   const { data, error } = await _supabase.rpc('list_master_suplier');
   if(error) return;
   if(data){
-    const filteredSup = (!isSuperuser() && currentIdSppg)
+    const filteredSup = (!hasAllSppgAccess() && currentIdSppg)
       ? data.filter(s => !s.idsppg || normalizeKey(s.idsppg) === currentIdSppg)
       : data;
     filteredSup.sort((a,b)=>(a.namatoko||'').toLowerCase().localeCompare((b.namatoko||'').toLowerCase()));
@@ -200,11 +204,11 @@ async function fetchBarangData(){
   const { data, error } = await _supabase.rpc('list_master_barang');
   if(error){ tbody.innerHTML=`<tr><td colspan="10" class="p-4 text-center text-red-500">Gagal: ${error.message}</td></tr>`; return; }
   const rows = data || [];
-  allBarangData = (!isSuperuser() && currentIdSppg)
+  allBarangData = (!hasAllSppgAccess() && currentIdSppg)
     ? rows.filter(item => normalizeKey(item.idsppg) === currentIdSppg)
     : rows;
-  if(isSuperuser()){
-    await initSppgFilterForSuperuser([], allBarangData);
+  if(hasAllSppgAccess()){
+    await initSppgFilterForAllAccess([], allBarangData);
   }
   filterData(); populateDatalist(allBarangData);
 }
@@ -238,13 +242,13 @@ function updateSummaryCards(data){
   document.getElementById('statTotalKategori').textContent=new Set(data.map(i=>i.kategorilpdh).filter(Boolean)).size.toLocaleString('id-ID');
 }
 function filterData(){
-  const selectedSppg = isSuperuser()
+  const selectedSppg = hasAllSppgAccess()
     ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
     : 'ALL';
   const kw=document.getElementById('searchNamaBarang').value.toLowerCase();
   const s=document.getElementById('filterStartDate').value, e=document.getElementById('filterEndDate').value;
   const filtered=allBarangData.filter(item=>{
-    if(isSuperuser() && selectedSppg && selectedSppg !== 'ALL'){
+    if(hasAllSppgAccess() && selectedSppg && selectedSppg !== 'ALL'){
       if(normSppg(item.idsppg) !== selectedSppg) return false;
     }
     const m=(item.namabarang||'').toLowerCase().includes(kw) || (item.idsppg||'').toLowerCase().includes(kw);
@@ -283,7 +287,7 @@ function setFormDisabled(st){
   });
   document.getElementById('edit_namasuplier_select').disabled=st;
   const sppgInput = document.getElementById('edit_idsppg');
-  if(!st && !isSuperuser() && currentIdSppg){
+  if(!st && !hasAllSppgAccess() && currentIdSppg){
     sppgInput.readOnly = true;
     sppgInput.classList.add('bg-slate-100');
   } else {
@@ -296,9 +300,9 @@ function openAddModal(){
   document.getElementById('editForm').reset();
   document.getElementById('edit_idmasterbarang').value='';
   document.getElementById('edit_idsuplier').value='';
-  if(!isSuperuser() && currentIdSppg){
+  if(!hasAllSppgAccess() && currentIdSppg){
     document.getElementById('edit_idsppg').value=currentIdSppg;
-  } else if(isSuperuser()){
+  } else if(hasAllSppgAccess()){
     const selSppg = document.getElementById('filterSppg')?.value;
     if(selSppg && normSppg(selSppg) !== 'ALL'){
       document.getElementById('edit_idsppg').value = selSppg;
@@ -320,7 +324,7 @@ async function openViewModal(idmasterbarang){
   if(error||!data){ alert('Gagal ambil detail.'); return; }
   const d=Array.isArray(data)?data[0]:data;
   if(!d){ alert('Data tidak ditemukan.'); return; }
-  if(!isSuperuser() && currentIdSppg && normalizeKey(d.idsppg) !== currentIdSppg){
+  if(!hasAllSppgAccess() && currentIdSppg && normalizeKey(d.idsppg) !== currentIdSppg){
     alert('Data barang ini bukan milik SPPG kamu.');
     return;
   }
@@ -368,7 +372,7 @@ function onNamaBarangChange(val){
   if(!izinHalaman.can_edit && document.getElementById('edit_idmasterbarang').value) return;
   const f=allBarangData.find(i=>i.namabarang && i.namabarang.toLowerCase()===val.toLowerCase());
   if(f){
-    document.getElementById('edit_idsppg').value=(!isSuperuser() && currentIdSppg) ? currentIdSppg : (f.idsppg||'');
+    document.getElementById('edit_idsppg').value=(!hasAllSppgAccess() && currentIdSppg) ? currentIdSppg : (f.idsppg||'');
     document.getElementById('edit_jenisbarang').value=f.jenisbarang||'';
     document.getElementById('edit_kategoribarang').value=f.kategoribarang||'';
     document.getElementById('edit_kategorilpdh').value=f.kategorilpdh||'';
@@ -385,7 +389,7 @@ document.getElementById('editForm').addEventListener('submit', async(e)=>{
   const id = document.getElementById('edit_idmasterbarang').value;
   if(id && !izinHalaman.can_edit){ alert('Kamu tidak punya izin Edit.'); return; }
   if(!id && !izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
-  const targetIdSppg = (!isSuperuser() && currentIdSppg) ? currentIdSppg : document.getElementById('edit_idsppg').value;
+  const targetIdSppg = (!hasAllSppgAccess() && currentIdSppg) ? currentIdSppg : document.getElementById('edit_idsppg').value;
   const payload={ idsppg:targetIdSppg, idsuplier:document.getElementById('edit_idsuplier').value||null, jenisbarang:document.getElementById('edit_jenisbarang').value||null, kategoribarang:document.getElementById('edit_kategoribarang').value||null, kategorilpdh:document.getElementById('edit_kategorilpdh').value||null, namabarang:document.getElementById('edit_namabarang').value, satuan:document.getElementById('edit_satuan').value||null, hargasatuan:document.getElementById('edit_hargasatuan').value?parseFloat(document.getElementById('edit_hargasatuan').value):0, tanggalupadateharga:document.getElementById('edit_tanggalupadateharga').value||null };
   let { error } = await _supabase.rpc('save_master_barang',{p_id: id?String(id):null, p_data:payload});
   if(error && error.message.includes('p_id')){
