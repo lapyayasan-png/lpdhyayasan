@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Master Suplier - LPDH Yayasan</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shadow:0 0 0 2px rgba(73,197,182,.25)!important;outline:none!important}
+</style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+<!-- SIDEBAR: dirender otomatis dari js/sidebar.js V3 sesuai role -->
+<aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col flex-shrink-0"></aside>
+
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
+<header class="h-16 bg-white border-b flex items-center justify-between px-6">
+<div class="flex items-center gap-4"><button onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button><div class="font-semibold">Master Suplier</div></div>
+<div class="flex items-center gap-3"><div class="text-right"><span id="userName" class="block font-semibold text-sm">Memuat...</span><span id="userRoleLabel" class="block text-xs text-slate-400"></span></div><div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">U</div><button id="btnLogout"><i class="fa-solid fa-right-from-bracket"></i></button></div>
+</header>
+
+<main class="flex-1 overflow-y-auto p-6">
+<div class="space-y-6">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="bg-gradient-to-br from-teal-500 to-[#49c5b6] text-white rounded-xl p-5 flex justify-between"><div><p class="text-xs uppercase">Total Suplier Aktif</p><h3 id="statTotalSuplier" class="text-2xl font-bold mt-1">0</h3><p class="text-[11px]">Toko & Vendor terdaftar</p></div><i class="fa-solid fa-store text-2xl"></i></div>
+<div class="bg-gradient-to-br from-cyan-600 to-blue-500 text-white rounded-xl p-5 flex justify-between"><div><p class="text-xs uppercase">Vendor dengan NIB</p><h3 id="statTotalNib" class="text-2xl font-bold mt-1">0</h3><p class="text-[11px]">Legalitas terverifikasi</p></div><i class="fa-solid fa-file-contract text-2xl"></i></div>
+<div class="bg-slate-800 text-white rounded-xl p-5 flex justify-between"><div><p class="text-xs uppercase">Status Sistem</p><h3 class="text-xl font-bold mt-1 text-[#49c5b6]">Normal</h3></div><i class="fa-solid fa-shield-halved text-2xl text-[#49c5b6]"></i></div>
+</div>
+
+<div class="bg-white border rounded-xl p-6">
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6"><div><h2 class="text-lg font-bold">Daftar Data Suplier</h2><p class="text-xs text-slate-500">Kelola informasi mitra toko, pemilik, alamat, dan rekening pembayaran.</p></div><div class="flex gap-3"><button id="btnBulkDelete" onclick="bulkDeleteSuplier()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold">Hapus Terpilih (<span id="selectedCount">0</span>)</button><button id="btnTambahSuplier" onclick="openAddModal()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-sm font-semibold">+ Tambah Suplier</button></div></div>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6 bg-slate-50 p-4 rounded-xl border">
+<div id="filterSppgWrapper" class="hidden md:col-span-3">
+<label for="filterSppg" class="block text-xs font-semibold mb-1">Filter ID SPPG</label>
+<select id="filterSppg" onchange="filterData()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+<option value="ALL">Semua SPPG (Semua Data)</option>
+</select>
+</div>
+<div id="searchTokoWrapper" class="md:col-span-6"><label class="block text-xs font-semibold mb-1">Cari Berdasarkan Nama Toko</label><input id="searchNamaToko" oninput="filterData()" placeholder="Ketik nama toko / suplier..." class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></div>
+<div class="md:col-span-3"><label class="block text-xs font-semibold mb-1">Dari Tanggal Update</label><input type="date" id="filterStartDate" onchange="filterData()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></div>
+<div class="md:col-span-3"><label class="block text-xs font-semibold mb-1">Sampai Tanggal Update</label><input type="date" id="filterEndDate" onchange="filterData()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></div>
+</div>
+<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b text-xs uppercase bg-slate-50 text-slate-500"><th id="thCheckbox" class="p-3 w-10 text-center"><input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)"></th><th class="p-3">No</th><th class="p-3">ID Suplier</th><th class="p-3">Kode SPPG</th><th class="p-3">Nama Toko</th><th class="p-3">Pemilik</th><th class="p-3">Kabupaten</th><th class="p-3">No. Telp</th></tr></thead><tbody id="suplierTableBody" class="text-sm divide-y"><tr><td colspan="8" class="p-4 text-center text-slate-400">Memuat...</td></tr></tbody></table></div>
+</div>
+</div>
+</main>
+</div>
+
+<div id="editModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4 overflow-y-auto">
+<div class="bg-white rounded-xl w-full max-w-4xl overflow-hidden my-8">
+<div class="px-6 py-4 bg-[#49c5b6] text-white flex justify-between"><h3 id="modalTitle" class="font-bold">Form Data Suplier</h3><button onclick="closeModal()">✕</button></div>
+<form id="editForm" class="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+<input type="hidden" id="edit_idsuplier">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div><label class="block text-xs font-semibold mb-1">Nama Toko / Suplier *</label><input id="edit_namatoko" list="suplierList" required placeholder="Pilih atau ketik nama toko baru..." class="w-full px-3 py-2 border rounded-lg text-sm" oninput="onNamaTokoChange(this.value)"><datalist id="suplierList"></datalist></div>
+<div><label class="block text-xs font-semibold mb-1">Nama Bank</label><input id="edit_namabank" placeholder="Mandiri / BCA" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Nomor Rekening</label><input id="edit_nomorrekening" placeholder="Nomor Rekening" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Nama Di Rekening</label><input id="edit_namadirekening" placeholder="Nama Pemilik Rekening" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Tanggal Update Suplier</label><input type="date" id="edit_tanggalupdatesuplier" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Kode SPPG (idsppg) *</label><input id="edit_idsppg" required placeholder="Contoh: VVJW3C8J" list="listSppg" class="w-full px-3 py-2 border rounded-lg text-sm"><datalist id="listSppg"></datalist></div>
+<div><label class="block text-xs font-semibold mb-1">Nama Pemilik</label><input id="edit_namapemilik" placeholder="Nama Pemilik Toko" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">NIB</label><input id="edit_nib" placeholder="Nomor Induk Berusaha" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div class="md:col-span-2"><label class="block text-xs font-semibold mb-1">Alamat</label><textarea id="edit_alamat" rows="2" placeholder="Alamat lengkap toko" class="w-full px-3 py-2 border rounded-lg text-sm"></textarea></div>
+<div><label class="block text-xs font-semibold mb-1">RT</label><input id="edit_rt" placeholder="RT" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">RW</label><input id="edit_rw" placeholder="RW" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Desa</label><input id="edit_desa" placeholder="Desa / Kelurahan" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Kecamatan</label><input id="edit_kecamatan" placeholder="Kecamatan" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Kabupaten</label><input id="edit_kabupaten" placeholder="Kabupaten / Kota" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Propinsi</label><input id="edit_propinsi" placeholder="Propinsi" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">No. Telepon</label><input id="edit_notelp" placeholder="No Telepon / WhatsApp" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+<div><label class="block text-xs font-semibold mb-1">Email</label><input type="email" id="edit_e_mail" placeholder="email@domain.com" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+</div>
+<div class="flex justify-end gap-3 pt-4 border-t"><button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-200 rounded-lg text-sm">Tutup</button><button id="btnSubmitForm" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Simpan</button></div>
+</form>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabaseClient.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+let izinHalaman = { can_view:true, can_add:true, can_edit:false, can_delete:true };
+let allSuplierData = [];
+let isEditMode = false;
+let currentProfil = null, currentIdSppg = '';
+function normalizeKey(k){ return k==null?'':String(k).trim(); }
+function normSppg(k){ return normalizeKey(k).toUpperCase(); }
+function isSuperuser(){ return currentProfil && currentProfil.role === 'superuser'; }
+
+async function initSppgFilterForSuperuser(sppgMasterRows = [], fallbackRows = []){
+  const wrapper = document.getElementById('filterSppgWrapper');
+  const select = document.getElementById('filterSppg');
+  const searchWrap = document.getElementById('searchTokoWrapper');
+  if(!wrapper || !select) return;
+
+  if(!isSuperuser()){
+    wrapper.classList.add('hidden');
+    if(searchWrap){
+      searchWrap.classList.remove('md:col-span-4');
+      searchWrap.classList.add('md:col-span-6');
+    }
+    select.value = 'ALL';
+    return;
+  }
+
+  if(searchWrap){
+    searchWrap.classList.remove('md:col-span-6');
+    searchWrap.classList.add('md:col-span-4');
+  }
+
+  const prevSelected = select.value || 'ALL';
+  const opsiMap = new Map();
+
+  (sppgMasterRows || []).forEach(s=>{
+    const kode = normalizeKey(s.idsppg || s.id_sppg);
+    if(!kode) return;
+    const nama = normalizeKey(s.namasppg || s.nama_sppg);
+    opsiMap.set(normSppg(kode), {
+      value: kode,
+      label: nama ? `${kode} - ${nama}` : kode
+    });
+  });
+
+  (fallbackRows || []).forEach(r=>{
+    const kode = normalizeKey(r.idsppg);
+    if(!kode) return;
+    const key = normSppg(kode);
+    if(!opsiMap.has(key)){
+      opsiMap.set(key, { value: kode, label: kode });
+    }
+  });
+
+  const sortedOptions = Array.from(opsiMap.values()).sort((a,b)=>
+    a.label.localeCompare(b.label, 'id', { numeric:true, sensitivity:'base' })
+  );
+
+  select.innerHTML = `<option value="ALL">Semua SPPG (Semua Data)</option>` + sortedOptions
+    .map(opt=>`<option value="${opt.value}">${opt.label}</option>`)
+    .join('');
+
+  const hasPrev = Array.from(select.options).some(o=>normSppg(o.value)===normSppg(prevSelected));
+  select.value = hasPrev ? prevSelected : 'ALL';
+  wrapper.classList.remove('hidden');
+}
+
+async function checkAuthAndLoad(){
+  // Sidebar V3 dari sidebar.js, baca sessionStorage (instan, nggak ngedip)
+  // KA PLO di halaman ini otomatis: can_add=false, can_edit=false, can_delete=false (View Only)
+  const auth = await initSidebar('master_suplier');
+  if(!auth) return;
+  const profil = auth.profil;
+  izinHalaman = auth.izinHalaman;
+  currentProfil = profil;
+  currentIdSppg = normalizeKey(profil.idsppg);
+
+  const displayName = profil.nama || 'User';
+  document.getElementById('userName').textContent = displayName;
+  document.getElementById('userAvatar').textContent = displayName.charAt(0).toUpperCase();
+  const roleText = {superuser:'Superuser',admin:'Admin',ka_plo_pic:'KA PLO / PIC',asistenlapangan:'Asisten Lapangan'}[profil.role] || 'Aktif';
+  document.getElementById('userRoleLabel').textContent = (!isSuperuser() && currentIdSppg) ? `${roleText} (${currentIdSppg})` : roleText;
+
+  if(!izinHalaman.can_add) document.getElementById('btnTambahSuplier').style.display='none';
+  if(!izinHalaman.can_delete) document.getElementById('thCheckbox').style.display='none';
+
+  if(isSuperuser()){
+    const { data: menunggu } = await _supabase.rpc('list_semua_user');
+    const c = (menunggu||[]).filter(u=>u.status==='menunggu').length;
+    const b = document.getElementById('badgeApprove');
+    if(b && c>0){ b.textContent=c; b.classList.remove('hidden'); }
+  }
+  await initSppgFilterForSuperuser();
+  await fetchSuplierData(); loadSppgOptions();
+}
+async function loadSppgOptions(){
+  const { data } = await _supabase.rpc('list_master_sppg');
+  const dl = document.getElementById('listSppg');
+  const filteredSppg = (!isSuperuser() && currentIdSppg)
+    ? (data || []).filter(s => normalizeKey(s.idsppg) === currentIdSppg)
+    : (data || []);
+  if(dl){
+    dl.innerHTML = filteredSppg.map(s=>`<option value="${s.idsppg||''}">${s.namasppg||''}</option>`).join('');
+  }
+  if(isSuperuser()){
+    await initSppgFilterForSuperuser(data || [], allSuplierData);
+  }
+}
+async function fetchSuplierData(){
+  const tbody=document.getElementById('suplierTableBody');
+  document.getElementById('selectAllCheckbox').checked=false; updateBulkDeleteButton();
+  const { data, error } = await _supabase.rpc('list_master_suplier');
+  if(error){ tbody.innerHTML=`<tr><td colspan="8" class="p-4 text-center text-red-500">Gagal: ${error.message}</td></tr>`; return; }
+  const rows = data || [];
+  allSuplierData = (!isSuperuser() && currentIdSppg)
+    ? rows.filter(item => normalizeKey(item.idsppg) === currentIdSppg)
+    : rows;
+  if(isSuperuser()){
+    await initSppgFilterForSuperuser([], allSuplierData);
+  }
+  filterData(); populateDatalist(allSuplierData);
+}
+function populateDatalist(data){
+  const dl=document.getElementById('suplierList'); dl.innerHTML='';
+  data.forEach(i=>{ if(i.namatoko){ const o=document.createElement('option'); o.value=i.namatoko; dl.appendChild(o); } });
+}
+function renderTable(data){
+  const tbody=document.getElementById('suplierTableBody');
+  document.getElementById('selectAllCheckbox').checked=false;
+  if(!data||data.length===0){ tbody.innerHTML=`<tr><td colspan="8" class="p-4 text-center text-slate-400">Tidak ada data</td></tr>`; updateBulkDeleteButton(); return; }
+  tbody.innerHTML='';
+  data.forEach((item,index)=>{
+    const tr=document.createElement('tr'); tr.className='border-b hover:bg-slate-50';
+    const cb = izinHalaman.can_delete ? `<td class="p-3 text-center"><input type="checkbox" value="${item.idsuplier}" onchange="updateBulkDeleteButton()" class="row-checkbox"></td>` : `<td style="display:none"></td>`;
+    tr.innerHTML=`${cb}<td class="p-3 text-slate-500">${index+1}</td><td class="p-3 font-mono text-xs font-semibold">${item.idsuplier||'-'}</td><td class="p-3 font-mono text-xs">${item.idsppg||'-'}</td><td class="p-3"><button onclick="openViewModal('${item.idsuplier}')" class="text-blue-600 font-semibold hover:underline">${item.namatoko||'-'}</button></td><td class="p-3">${item.namapemilik||'-'}</td><td class="p-3">${item.kabupaten||'-'}</td><td class="p-3">${item.notelp||'-'}</td>`;
+    tbody.appendChild(tr);
+  });
+  updateBulkDeleteButton();
+}
+function updateSummaryCards(data){
+  document.getElementById('statTotalSuplier').textContent=data.length.toLocaleString('id-ID');
+  document.getElementById('statTotalNib').textContent=data.filter(i=>i.nib && String(i.nib).trim()!=='').length.toLocaleString('id-ID');
+}
+function filterData(){
+  const selectedSppg = isSuperuser()
+    ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
+    : 'ALL';
+  const kw=document.getElementById('searchNamaToko').value.toLowerCase();
+  const s=document.getElementById('filterStartDate').value, e=document.getElementById('filterEndDate').value;
+  const filtered=allSuplierData.filter(item=>{
+    if(isSuperuser() && selectedSppg && selectedSppg !== 'ALL'){
+      if(normSppg(item.idsppg) !== selectedSppg) return false;
+    }
+    const m=(item.namatoko||'').toLowerCase().includes(kw) || (item.idsppg||'').toLowerCase().includes(kw);
+    let d=true;
+    if(item.tanggalupdatesuplier){ if(s && item.tanggalupdatesuplier<s) d=false; if(e && item.tanggalupdatesuplier>e) d=false; }
+    else if(s||e) d=false;
+    return m&&d;
+  });
+  renderTable(filtered); updateSummaryCards(filtered);
+}
+function toggleSelectAll(src){ document.querySelectorAll('.row-checkbox').forEach(cb=>cb.checked=src.checked); updateBulkDeleteButton(); }
+function updateBulkDeleteButton(){
+  if(!izinHalaman.can_delete) return;
+  const checked=document.querySelectorAll('.row-checkbox:checked');
+  document.getElementById('selectedCount').textContent=checked.length;
+  const btn=document.getElementById('btnBulkDelete');
+  if(checked.length>0) btn.classList.remove('hidden'); else btn.classList.add('hidden');
+  const total=document.querySelectorAll('.row-checkbox');
+  document.getElementById('selectAllCheckbox').checked = total.length>0 && checked.length===total.length;
+}
+async function bulkDeleteSuplier(){
+  if(!izinHalaman.can_delete){ alert('Kamu tidak punya izin Hapus.'); return; }
+  const checked=document.querySelectorAll('.row-checkbox:checked');
+  if(checked.length===0) return;
+  const ids=[...checked].map(cb=>cb.value);
+  if(!confirm(`Hapus ${ids.length} data suplier?`)) return;
+  const { error } = await _supabase.rpc('bulk_delete_master_suplier',{p_ids:ids});
+  if(error){ alert('Gagal: '+error.message); return; }
+  alert(`${ids.length} data berhasil dihapus!`); fetchSuplierData();
+}
+function setFormDisabled(st){
+  document.querySelectorAll('#editForm input, #editForm textarea').forEach(i=>{
+    if(i.id!=='edit_idsuplier') i.disabled=st;
+  });
+  const sppgInput = document.getElementById('edit_idsppg');
+  if(!st && !isSuperuser() && currentIdSppg){
+    sppgInput.readOnly = true;
+    sppgInput.classList.add('bg-slate-100');
+  } else {
+    sppgInput.readOnly = false;
+    sppgInput.classList.remove('bg-slate-100');
+  }
+}
+function openAddModal(){
+  if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  isEditMode=false;
+  document.getElementById('editForm').reset();
+  document.getElementById('edit_idsuplier').value='';
+  if(!isSuperuser() && currentIdSppg){
+    document.getElementById('edit_idsppg').value=currentIdSppg;
+  } else if(isSuperuser()){
+    const selSppg = document.getElementById('filterSppg')?.value;
+    if(selSppg && normSppg(selSppg) !== 'ALL'){
+      document.getElementById('edit_idsppg').value = selSppg;
+    }
+  }
+  setFormDisabled(false);
+  document.getElementById('btnSubmitForm').style.display='inline-block';
+  document.getElementById('btnSubmitForm').textContent='Simpan';
+  document.getElementById('modalTitle').textContent='Tambah Data Suplier Baru';
+  document.getElementById('editModal').classList.remove('hidden');
+}
+async function openViewModal(idsuplier){
+  const { data, error } = await _supabase.rpc('get_master_suplier_by_id',{p_id:String(idsuplier)});
+  if(error||!data){ alert('Gagal ambil detail.'); return; }
+  const d=Array.isArray(data)?data[0]:data;
+  if(!d){ alert('Data tidak ditemukan.'); return; }
+  if(!isSuperuser() && currentIdSppg && normalizeKey(d.idsppg) !== currentIdSppg){
+    alert('Data suplier ini bukan milik SPPG kamu.');
+    return;
+  }
+  isEditMode = izinHalaman.can_edit;
+  document.getElementById('edit_idsuplier').value=d.idsuplier;
+  document.getElementById('edit_idsppg').value=d.idsppg||'';
+  document.getElementById('edit_namatoko').value=d.namatoko||'';
+  document.getElementById('edit_namapemilik').value=d.namapemilik||'';
+  document.getElementById('edit_nib').value=d.nib||'';
+  document.getElementById('edit_alamat').value=d.alamat||'';
+  document.getElementById('edit_rt').value=d.rt||'';
+  document.getElementById('edit_rw').value=d.rw||'';
+  document.getElementById('edit_desa').value=d.desa||'';
+  document.getElementById('edit_kecamatan').value=d.kecamatan||'';
+  document.getElementById('edit_kabupaten').value=d.kabupaten||'';
+  document.getElementById('edit_propinsi').value=d.propinsi||'';
+  document.getElementById('edit_notelp').value=d.notelp||'';
+  document.getElementById('edit_e_mail').value=d.e_mail||'';
+  document.getElementById('edit_namabank').value=d.namabank||'';
+  document.getElementById('edit_nomorrekening').value=d.nomorrekening||'';
+  document.getElementById('edit_namadirekening').value=d.namadirekening||'';
+  document.getElementById('edit_tanggalupdatesuplier').value=d.tanggalupdatesuplier?String(d.tanggalupdatesuplier).slice(0,10):'';
+  // KA PLO & Admin: View Only -> form ke-lock, tombol Simpan ilang
+  // Superuser: bisa Edit -> form kebuka, tombol Simpan muncul
+  if(izinHalaman.can_edit){
+    setFormDisabled(false);
+    document.getElementById('btnSubmitForm').style.display='inline-block';
+    document.getElementById('btnSubmitForm').textContent='Simpan Perubahan';
+    document.getElementById('modalTitle').textContent=`Edit Data Suplier (${d.idsuplier})`;
+  } else {
+    setFormDisabled(true);
+    document.getElementById('btnSubmitForm').style.display='none';
+    document.getElementById('modalTitle').textContent=`Detail Data Suplier (${d.idsuplier})`;
+  }
+  document.getElementById('editModal').classList.remove('hidden');
+}
+function onNamaTokoChange(val){
+  // Kalo lagi View Only (KA PLO / Admin), jangan auto-fill, biar nggak keubah
+  if(!izinHalaman.can_edit && document.getElementById('edit_idsuplier').value) return;
+  const f=allSuplierData.find(i=>i.namatoko && i.namatoko.toLowerCase()===val.toLowerCase());
+  if(f){
+    document.getElementById('edit_idsppg').value=(!isSuperuser() && currentIdSppg) ? currentIdSppg : (f.idsppg||'');
+    document.getElementById('edit_namapemilik').value=f.namapemilik||'';
+    document.getElementById('edit_nib').value=f.nib||'';
+    document.getElementById('edit_alamat').value=f.alamat||'';
+    document.getElementById('edit_rt').value=f.rt||'';
+    document.getElementById('edit_rw').value=f.rw||'';
+    document.getElementById('edit_desa').value=f.desa||'';
+    document.getElementById('edit_kecamatan').value=f.kecamatan||'';
+    document.getElementById('edit_kabupaten').value=f.kabupaten||'';
+    document.getElementById('edit_propinsi').value=f.propinsi||'';
+    document.getElementById('edit_notelp').value=f.notelp||'';
+    document.getElementById('edit_e_mail').value=f.e_mail||'';
+    document.getElementById('edit_namabank').value='';
+    document.getElementById('edit_nomorrekening').value='';
+    document.getElementById('edit_namadirekening').value='';
+    document.getElementById('edit_tanggalupdatesuplier').value='';
+  }
+}
+function closeModal(){ document.getElementById('editModal').classList.add('hidden'); }
+document.getElementById('editForm').addEventListener('submit', async(e)=>{
+  e.preventDefault();
+  const id = document.getElementById('edit_idsuplier').value;
+  if(id && !izinHalaman.can_edit){ alert('Kamu tidak punya izin Edit.'); return; }
+  if(!id && !izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  const targetIdSppg = (!isSuperuser() && currentIdSppg) ? currentIdSppg : document.getElementById('edit_idsppg').value;
+  const payload={ idsppg:targetIdSppg, namatoko:document.getElementById('edit_namatoko').value, namapemilik:document.getElementById('edit_namapemilik').value||null, nib:document.getElementById('edit_nib').value||null, alamat:document.getElementById('edit_alamat').value||null, rt:document.getElementById('edit_rt').value||null, rw:document.getElementById('edit_rw').value||null, desa:document.getElementById('edit_desa').value||null, kecamatan:document.getElementById('edit_kecamatan').value||null, kabupaten:document.getElementById('edit_kabupaten').value||null, propinsi:document.getElementById('edit_propinsi').value||null, notelp:document.getElementById('edit_notelp').value||null, e_mail:document.getElementById('edit_e_mail').value||null, namabank:document.getElementById('edit_namabank').value||null, nomorrekening:document.getElementById('edit_nomorrekening').value||null, namadirekening:document.getElementById('edit_namadirekening').value||null, tanggalupdatesuplier:document.getElementById('edit_tanggalupdatesuplier').value||null };
+  // Coba kirim p_id dulu (buat Edit), kalo RPC lu cuma terima p_data, fallback ke p_data aja
+  let { error } = await _supabase.rpc('save_master_suplier',{p_id: id?String(id):null, p_data:payload});
+  if(error && error.message.includes('p_id')){
+    const r2 = await _supabase.rpc('save_master_suplier',{p_data:payload});
+    error = r2.error;
+  }
+  if(error){ alert('Gagal simpan: '+error.message); return; }
+  alert(id ? 'Data suplier berhasil diperbarui!' : 'Data suplier baru berhasil ditambahkan!'); closeModal(); fetchSuplierData();
+});
+document.getElementById('btnLogout').addEventListener('click', async()=>{ sessionStorage.removeItem('lpdh_auth'); await _supabase.auth.signOut(); window.location.replace('../index.html'); });
+checkAuthAndLoad();
+</script>
+</body>
+</html>

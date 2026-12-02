@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master SPPG - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR: dirender instan dari js/sidebar.js V4, tanpa kedip -->
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="text-base font-semibold text-slate-800">Master SPPG</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-lg"></i></button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50">
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Daftar Data SPPG</h2>
+                        <p id="subtitleSppg" class="text-xs text-slate-500">Klik pada nama SPPG untuk melihat detail lengkap dan melakukan perubahan data.</p>
+                    </div>
+                    <button type="button" id="btnTambahSppg" onclick="openAddModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-2 shadow-sm"><i class="fa-solid fa-plus"></i> Tambah SPPG</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th class="p-3">No</th><th class="p-3">Kode SPPG</th><th class="p-3">Nama SPPG</th><th class="p-3">Mitra</th><th class="p-3">Kabupaten</th><th class="p-3">No. Telp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sppgTableBody" class="text-sm text-slate-700 divide-y divide-slate-100">
+                            <tr><td colspan="6" class="p-4 text-center text-slate-400">Memuat data dari database...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL FORM TAMBAH / EDIT SPPG -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl overflow-hidden my-8">
+            <div class="px-6 py-4 bg-[#49c5b6] text-white flex justify-between items-center">
+                <h3 id="modalTitle" class="font-bold text-base">Form Data SPPG</h3>
+                <button type="button" onclick="closeModal()" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="editForm" class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <input type="hidden" id="edit_id">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kode SPPG (idsppg)</label><input type="text" id="edit_idsppg" placeholder="Contoh: SPPG-001" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama SPPG *</label><input type="text" id="edit_namasppg" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Mitra</label><input type="text" id="edit_nama_mitra" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat</label><textarea id="edit_alamat" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></textarea></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">RT</label><input type="text" id="edit_rt" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">RW</label><input type="text" id="edit_rw" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Desa</label><input type="text" id="edit_desa" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label><input type="text" id="edit_kecamatan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kabupaten</label><input type="text" id="edit_kabupaten" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Propinsi</label><input type="text" id="edit_propinsi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. Telepon</label><input type="text" id="edit_notelp" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Email</label><input type="email" id="edit_email" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">NIK</label><input type="text" id="edit_nik" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Bank Rekening Utama</label><input type="text" id="edit_namabank" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Rekening</label><input type="text" id="edit_nomorrekening" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Di Rekening</label><input type="text" id="edit_namadirekening" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nomor VA</label><input type="text" id="edit_nomorva" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Bank VA</label><input type="text" id="edit_namabank_va" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama VA</label><input type="text" id="edit_namava" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. Bav Erval</label><input type="text" id="edit_nobaverval" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label><input type="date" id="edit_tanggal" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Mulai Running</label><input type="date" id="edit_tanggalmulairunning" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                </div>
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 mt-6">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Batal</button>
+                    <button type="submit" id="btnSubmitForm" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        // V4: semua filter idsppg pake fungsi pusat dari sidebar.js
+        // filterListSppg, bolehBukaDetailSppg, kunciInputIdSppg, paksaIdSppgSimpan, labelRole, setSubtitleSppg
+        let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
+        let currentProfil = null;
+
+        function setFormDisabled(st){
+            document.querySelectorAll('#editForm input, #editForm textarea').forEach(i=>{ if(i.id!=='edit_id' && i.id!=='edit_idsppg') i.disabled=st; });
+        }
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('master_sppg');
+            if (!auth) return;
+            currentProfil = auth.profil;
+            izinHalaman = auth.izinHalaman;
+            const profil = currentProfil;
+
+            document.getElementById('userName').textContent = profil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (profil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(profil.role);
+
+            setSubtitleSppg(profil, 'subtitleSppg', 'Menampilkan SPPG Anda');
+
+            if (!izinHalaman.can_add) document.getElementById('btnTambahSppg').style.display = 'none';
+
+            if (profil.role === 'superuser') {
+                const { data: menunggu } = await _supabase.rpc('list_semua_user');
+                const count = (menunggu || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+            fetchSppgData();
+        }
+
+        async function fetchSppgData() {
+            const tbody = document.getElementById('sppgTableBody');
+            const { data, error } = await _supabase.rpc('list_master_sppg');
+            if (error) { tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-red-500">Gagal memuat data: ${error.message}</td></tr>`; return; }
+            // V4: 1 baris, KA PLO otomatis cuma VVJW3C8J, Superuser semua
+            const list = filterListSppg(currentProfil, data);
+            if (!list || list.length === 0) { tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada data SPPG.</td></tr>`; return; }
+            tbody.innerHTML = '';
+            list.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-3 text-slate-500">${index + 1}</td>
+                    <td class="p-3 text-slate-600 font-mono text-xs">${item.idsppg || '-'}</td>
+                    <td class="p-3"><button type="button" onclick="openEditModal(${item.id})" class="text-blue-600 font-semibold hover:underline text-left">${item.namasppg || '-'}</button></td>
+                    <td class="p-3 text-slate-600">${item.nama_mitra || '-'}</td>
+                    <td class="p-3 text-slate-600">${item.kabupaten || '-'}</td>
+                    <td class="p-3 text-slate-600">${item.notelp || '-'}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openAddModal() {
+            if (!izinHalaman.can_add) { alert('Kamu tidak punya izin Tambah.'); return; }
+            document.getElementById('editForm').reset();
+            document.getElementById('edit_id').value = '';
+            setFormDisabled(false);
+            // V4: KA PLO otomatis keisi VVJW3C8J + ke-lock, Superuser kebuka
+            kunciInputIdSppg(currentProfil, 'edit_idsppg');
+            document.getElementById('btnSubmitForm').style.display = 'inline-block';
+            document.getElementById('btnSubmitForm').textContent = 'Simpan';
+            document.getElementById('modalTitle').textContent = 'Tambah Data SPPG Baru';
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        async function openEditModal(id) {
+            const { data, error } = await _supabase.rpc('get_master_sppg_by_id', { p_id: id });
+            if (error || !data) { alert('Gagal mengambil detail data.'); return; }
+            const d = Array.isArray(data) ? data[0] : data;
+            if (!d) { alert('Data tidak ditemukan.'); return; }
+            // V4: KA PLO nggak boleh buka SPPG lain walau nebak ID-nya
+            if (!bolehBukaDetailSppg(currentProfil, d)) {
+                alert('Kamu hanya bisa melihat SPPG Anda sendiri (' + getMyIdSppg(currentProfil) + ').');
+                return;
+            }
+            document.getElementById('edit_id').value = d.id;
+            document.getElementById('edit_idsppg').value = d.idsppg || '';
+            document.getElementById('edit_namasppg').value = d.namasppg || '';
+            document.getElementById('edit_nama_mitra').value = d.nama_mitra || '';
+            document.getElementById('edit_alamat').value = d.alamat || '';
+            document.getElementById('edit_rt').value = d.rt || '';
+            document.getElementById('edit_rw').value = d.rw || '';
+            document.getElementById('edit_desa').value = d.desa || '';
+            document.getElementById('edit_kecamatan').value = d.kecamatan || '';
+            document.getElementById('edit_kabupaten').value = d.kabupaten || '';
+            document.getElementById('edit_propinsi').value = d.propinsi || '';
+            document.getElementById('edit_notelp').value = d.notelp || '';
+            document.getElementById('edit_email').value = d.email || '';
+            document.getElementById('edit_nik').value = d.nik || '';
+            document.getElementById('edit_namabank').value = d.namabank || '';
+            document.getElementById('edit_nomorrekening').value = d.nomorrekening || '';
+            document.getElementById('edit_namadirekening').value = d.namadirekening || '';
+            document.getElementById('edit_nomorva').value = d.nomorva || '';
+            document.getElementById('edit_namabank_va').value = d.namabank_va || '';
+            document.getElementById('edit_namava').value = d.namava || '';
+            document.getElementById('edit_nobaverval').value = d.nobaverval || '';
+            document.getElementById('edit_tanggal').value = d.tanggal ? d.tanggal.slice(0,10) : '';
+            document.getElementById('edit_tanggalmulairunning').value = d.tanggalmulairunning ? d.tanggalmulairunning.slice(0,10) : '';
+            if (izinHalaman.can_edit) {
+                setFormDisabled(false);
+                // Tetep kunci idsppg buat KA PLO
+                kunciInputIdSppg(currentProfil, 'edit_idsppg');
+                // Balikin nilainya karena kunciInputIdSppg ngisi ulang buat KA PLO
+                if (harusFilterSppg(currentProfil)) document.getElementById('edit_idsppg').value = getMyIdSppg(currentProfil);
+                document.getElementById('btnSubmitForm').style.display = 'inline-block';
+                document.getElementById('btnSubmitForm').textContent = 'Simpan Perubahan';
+                document.getElementById('modalTitle').textContent = 'Detail & Edit Data SPPG';
+            } else {
+                setFormDisabled(true);
+                document.getElementById('edit_idsppg').disabled = true;
+                document.getElementById('btnSubmitForm').style.display = 'none';
+                document.getElementById('modalTitle').textContent = `Detail Data SPPG (${d.idsppg || d.id})`;
+            }
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
+
+        document.getElementById('editForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const idVal = document.getElementById('edit_id').value;
+            if (idVal && !izinHalaman.can_edit) { alert('Kamu tidak punya izin Edit.'); return; }
+            if (!idVal && !izinHalaman.can_add) { alert('Kamu tidak punya izin Tambah.'); return; }
+            // V4: KA PLO otomatis dipaksa ke VVJW3C8J, nggak bisa simpan SPPG lain
+            const payload = {
+                idsppg: paksaIdSppgSimpan(currentProfil, document.getElementById('edit_idsppg').value),
+                namasppg: document.getElementById('edit_namasppg').value,
+                alamat: document.getElementById('edit_alamat').value || null,
+                rt: document.getElementById('edit_rt').value || null,
+                rw: document.getElementById('edit_rw').value || null,
+                desa: document.getElementById('edit_desa').value || null,
+                kecamatan: document.getElementById('edit_kecamatan').value || null,
+                kabupaten: document.getElementById('edit_kabupaten').value || null,
+                propinsi: document.getElementById('edit_propinsi').value || null,
+                notelp: document.getElementById('edit_notelp').value || null,
+                email: document.getElementById('edit_email').value || null,
+                nama_mitra: document.getElementById('edit_nama_mitra').value || null,
+                nik: document.getElementById('edit_nik').value || null,
+                namabank: document.getElementById('edit_namabank').value || null,
+                nomorrekening: document.getElementById('edit_nomorrekening').value || null,
+                namadirekening: document.getElementById('edit_namadirekening').value || null,
+                nomorva: document.getElementById('edit_nomorva').value || null,
+                namabank_va: document.getElementById('edit_namabank_va').value || null,
+                namava: document.getElementById('edit_namava').value || null,
+                nobaverval: document.getElementById('edit_nobaverval').value || null,
+                tanggal: document.getElementById('edit_tanggal').value || null,
+                tanggalmulairunning: document.getElementById('edit_tanggalmulairunning').value || null
+            };
+            const { error } = await _supabase.rpc('save_master_sppg', { p_id: idVal ? Number(idVal) : null, p_data: payload });
+            if (error) { alert('Gagal simpan: ' + error.message); return; }
+            alert(idVal ? 'Data SPPG berhasil diperbarui!' : 'Data SPPG baru berhasil ditambahkan!');
+            closeModal(); fetchSppgData();
+        });
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

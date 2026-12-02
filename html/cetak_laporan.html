@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cetak Laporan - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        html, body {
+            width: 100%;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+        @page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+        @media print {
+            html, body {
+                background: #ffffff !important;
+                height: auto !important;
+                min-height: auto !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            #sidebar-container,
+            #top-header,
+            #panel-pengaturan,
+            #previewHeaderDokumen,
+            .no-print {
+                display: none !important;
+            }
+            #main-scroll {
+                overflow: visible !important;
+                height: auto !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                display: block !important;
+            }
+            #preview-card {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            .kuitansi-sheet,
+            .kuitansi-single-sheet,
+            #rpt-footer-block {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            table {
+                font-size: 9pt !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen w-screen overflow-hidden">
+
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen w-full min-w-0 overflow-hidden">
+        <header id="top-header" class="h-16 w-full bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="text-base font-semibold text-slate-800">Cetak Laporan</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-lg"></i></button>
+            </div>
+        </header>
+
+        <main id="main-scroll" class="flex-1 w-full overflow-y-auto p-6 bg-slate-50 space-y-6">
+            <!-- PANEL PENGATURAN LAPORAN & PERIODE (SATU HALAMAN PENUH) -->
+            <div id="panel-pengaturan" class="w-full max-w-none bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Pusat Cetak Laporan & Preview PDF / Excel</h2>
+                        <p id="subtitleLaporan" class="text-xs text-slate-500">Pilih jenis laporan dan rentang tanggal, pratinjau dokumen di bawah, lalu unduh Excel atau cetak ke PDF.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="muatPreviewLaporan()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-eye"></i> Tampilkan Preview
+                        </button>
+                        <button type="button" onclick="downloadExcelLaporan()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-file-excel"></i> Download Excel
+                        </button>
+                        <button type="button" onclick="cetakKePdf()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-file-pdf"></i> Download / Cetak PDF
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Jenis Laporan</label>
+                        <select id="selJenisLaporan" onchange="onJenisLaporanChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-medium">
+                            <option value="data_petugas">Data Petugas</option>
+                            <option value="data_kpm">Data KPM</option>
+                            <option value="rab">RAB</option>
+                            <option value="data_relawan">Data Relawan</option>
+                            <option value="data_kpm_on_going">Data KPM On Going</option>
+                            <option value="absen_relawan">Absen Relawan</option>
+                            <option value="po_barang">PO Barang</option>
+                            <option value="bast_barang">BAST Barang</option>
+                            <option value="data_maker">Data Maker</option>
+                            <option value="kuitansi">Kuitansi</option>
+                            <option value="cash_flow">Cash Flow</option>
+                            <option value="bku">BKU</option>
+                            <option value="bku_bank">BKU Bank</option>
+                            <option value="lra">LRA</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Tanggal Awal</label>
+                        <input type="date" id="tglAwal" onchange="muatPreviewLaporan()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Tanggal Akhir</label>
+                        <input type="date" id="tglAkhir" onchange="muatPreviewLaporan()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Filter SPPG</label>
+                        <select id="fltSppgLaporan" onchange="muatPreviewLaporan()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                            <option value="ALL">Semua SPPG</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- FILTER KHUSUS KUITANSI -->
+                <div id="boxFilterKuitansi" class="hidden pt-1 border-t border-slate-100">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Pilih Transaksi Kuitansi</label>
+                            <select id="selItemKuitansi" onchange="renderKuitansiTerpilih()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="ALL">Semua Kuitansi pada Periode Ini</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <p class="text-xs text-slate-500 pb-2">Pilih satu transaksi untuk mencetak 1 kuitansi (1 halaman A4 Portrait), atau pilih <b>Semua Kuitansi</b> untuk mencetak masing-masing kuitansi pada halaman terpisah.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL PREVIEW SEBELUM CETAK KE PDF (SATU HALAMAN PENUH) -->
+            <div id="preview-card" class="w-full max-w-none bg-white border border-slate-200 rounded-xl shadow-sm p-6 space-y-5">
+                <div id="previewHeaderDokumen" class="flex flex-wrap justify-between items-start gap-4 border-b border-slate-200 pb-4">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-blue-600">LPDH YAYASAN • PRATINJAU DOKUMEN</div>
+                        <h3 id="previewJudul" class="text-xl font-extrabold text-slate-800 mt-0.5">Data Petugas</h3>
+                        <p id="previewMeta" class="text-xs text-slate-500 mt-1">Periode: Semua Tanggal • SPPG: Semua SPPG</p>
+                    </div>
+                    <div class="text-right text-xs text-slate-500">
+                        <div>Dicetak pada: <span id="previewDicetakPada" class="font-semibold text-slate-700">-</span></div>
+                        <div class="mt-0.5">Total Baris / Lembar: <span id="previewJumlahBaris" class="font-semibold text-slate-700">0</span></div>
+                    </div>
+                </div>
+
+                <!-- RINGKASAN ANGKA (MUNCUL UNTUK LAPORAN KEUANGAN / ANGKA) -->
+                <div id="previewRingkasan" class="grid grid-cols-1 md:grid-cols-3 gap-3 hidden"></div>
+
+                <!-- AREA DOKUMEN PREVIEW (HEAD + BODY + FOOTER) -->
+                <div id="previewKonten" class="w-full overflow-x-auto">
+                    <p class="text-sm text-slate-400 py-6 text-center">Memuat pratinjau laporan...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+
+    <!-- MESIN UTAMA REPORT & FILE KONFIGURASI PER JENIS LAPORAN -->
+    <script src="../js/reports/report_base.js"></script>
+    <script src="../js/reports/rpt_data_petugas.js"></script>
+    <script src="../js/reports/rpt_data_kpm.js"></script>
+    <script src="../js/reports/rpt_rab.js"></script>
+    <script src="../js/reports/rpt_data_relawan.js"></script>
+    <script src="../js/reports/rpt_po_barang.js"></script>
+    <script src="../js/reports/rpt_bast_barang.js"></script>
+    <script src="../js/reports/rpt_maker.js"></script>
+    <script src="../js/reports/rpt_kuitansi.js"></script>
+
+    <script>
+        let currentProfil = null;
+        let LIST_KUITANSI_CACHE = [];
+        let KUITANSI_CTX_CACHE = { sppg: null, tglAkhir: '', kepala: null };
+        let LAST_EXPORT_CTX = null;
+
+        const JUDUL_LAPORAN = {
+            data_petugas: 'Data Petugas',
+            data_kpm: 'Data KPM',
+            rab: 'Rencana Anggaran Biaya (RAB)',
+            data_relawan: 'Data Relawan',
+            data_kpm_on_going: 'Data KPM On Going',
+            absen_relawan: 'Absen Relawan',
+            po_barang: 'Purchase Order (PO) Barang',
+            bast_barang: 'Berita Acara Serah Terima (BAST) Barang',
+            data_maker: 'Data Maker',
+            kuitansi: 'Kuitansi Pengeluaran',
+            cash_flow: 'Laporan Cash Flow',
+            bku: 'Buku Kas Umum (BKU)',
+            bku_bank: 'Buku Kas Umum Bank (BKU Bank)',
+            lra: 'Laporan Realisasi Anggaran (LRA)'
+        };
+
+        const ROMAWI_BULAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function rupiah(n) {
+            const val = Number(n || 0);
+            const hasDecimal = Math.abs(val % 1) > 0.000001;
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: hasDecimal ? 2 : 0,
+                maximumFractionDigits: hasDecimal ? 2 : 0
+            }).format(val);
+        }
+
+        function fmtAngkaId(n) {
+            const val = Number(n || 0);
+            const hasDecimal = Math.abs(val % 1) > 0.000001;
+            return new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: hasDecimal ? 2 : 0,
+                maximumFractionDigits: hasDecimal ? 2 : 0
+            }).format(val);
+        }
+
+        function num(v) {
+            return Number(v || 0) || 0;
+        }
+
+        function angkaTerbilang(nilai) {
+            const satuan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+            function konversi(n) {
+                n = Math.floor(Math.abs(n));
+                if (n < 12) return satuan[n];
+                if (n < 20) return konversi(n - 10) + ' Belas';
+                if (n < 100) return konversi(Math.floor(n / 10)) + ' Puluh' + (n % 10 ? ' ' + konversi(n % 10) : '');
+                if (n < 200) return 'Seratus' + (n - 100 ? ' ' + konversi(n - 100) : '');
+                if (n < 1000) return konversi(Math.floor(n / 100)) + ' Ratus' + (n % 100 ? ' ' + konversi(n % 100) : '');
+                if (n < 2000) return 'Seribu' + (n - 1000 ? ' ' + konversi(n - 1000) : '');
+                if (n < 1000000) return konversi(Math.floor(n / 1000)) + ' Ribu' + (n % 1000 ? ' ' + konversi(n % 1000) : '');
+                if (n < 1000000000) return konversi(Math.floor(n / 1000000)) + ' Juta' + (n % 1000000 ? ' ' + konversi(n % 1000000) : '');
+                if (n < 1000000000000) return konversi(Math.floor(n / 1000000000)) + ' Miliar' + (n % 1000000000 ? ' ' + konversi(n % 1000000000) : '');
+                return konversi(Math.floor(n / 1000000000000)) + ' Triliun' + (n % 1000000000000 ? ' ' + konversi(n % 1000000000000) : '');
+            }
+            const bulat = Math.floor(Math.abs(Number(nilai || 0)));
+            const sen = Math.round((Math.abs(Number(nilai || 0)) - bulat) * 100);
+            if (bulat === 0 && sen === 0) return 'Nol Rupiah';
+            let hasil = (bulat > 0 ? konversi(bulat) + ' Rupiah' : '');
+            if (sen > 0) {
+                hasil += (hasil ? ' ' : '') + konversi(sen) + ' Sen';
+            }
+            return hasil.trim();
+        }
+
+        function pickVal(row, keys, fallback = '-') {
+            for (const k of keys) {
+                if (row && row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+                    return row[k];
+                }
+            }
+            return fallback;
+        }
+
+        function getTanggalRow(row) {
+            const raw = pickVal(row, ['tanggalmaker', 'tanggal_maker', 'tgl_maker', 'tanggal', 'tgl', 'tgl_absen', 'tanggal_po', 'tanggal_bast', 'periode', 'created_at'], '');
+            return String(raw || '').slice(0, 10);
+        }
+
+        function formatTanggalSlashID(rawDate) {
+            if (!rawDate) return '-';
+            const str = String(rawDate).trim();
+            const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+            const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (dmyMatch) return `${dmyMatch[1].padStart(2, '0')}/${dmyMatch[2].padStart(2, '0')}/${dmyMatch[3]}`;
+            return str;
+        }
+
+        function formatTanggalIndoPanjang(rawDate) {
+            if (!rawDate) return '-';
+            if (typeof formatTanggalBulanHuruf === 'function') {
+                const hasil = formatTanggalBulanHuruf(rawDate);
+                if (hasil && hasil !== '-') return hasil;
+            }
+            const str = String(rawDate).trim();
+            const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            const bulanIndo = [
+                'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+            ];
+            if (isoMatch) {
+                const tgl = Number(isoMatch[3]);
+                const blnIdx = Number(isoMatch[2]) - 1;
+                const thn = isoMatch[1];
+                if (blnIdx >= 0 && blnIdx < 12) return `${tgl} ${bulanIndo[blnIdx]} ${thn}`;
+            }
+            return formatTanggalSlashID(str);
+        }
+
+        function lolosPeriodeDanSppg(row, tglAwal, tglAkhir, sppgFilter) {
+            if (!lolosFilterSppg(currentProfil, row)) return false;
+
+            const rowSppg = String(pickVal(row, ['idsppg', 'sppg_id'], '')).trim();
+            if (sppgFilter && sppgFilter !== 'ALL' && rowSppg !== sppgFilter) {
+                return false;
+            }
+
+            const tgl = getTanggalRow(row);
+            if (tgl && tglAwal && tgl < tglAwal) return false;
+            if (tgl && tglAkhir && tgl > tglAkhir) return false;
+
+            return true;
+        }
+
+        async function fetchTabelAman(tableName, orderCol = null) {
+            let q = _supabase.from(tableName).select('*');
+            if (orderCol) {
+                q = q.order(orderCol, { ascending: false });
+            }
+            let { data, error } = await q;
+            if (error && orderCol) {
+                const retry = await _supabase.from(tableName).select('*');
+                data = retry.data;
+                error = retry.error;
+            }
+            if (error) {
+                throw new Error(`Tabel "${tableName}": ${error.message}`);
+            }
+            return (data || []).filter(r => r.is_deleted !== true);
+        }
+
+        function renderTabelGenerik(headers, rowsHtml, emptyText = 'Tidak ada data pada filter yang dipilih.') {
+            if (!rowsHtml || !rowsHtml.length) {
+                return `<p class="text-sm text-slate-400 py-6 text-center">${escapeHtml(emptyText)}</p>`;
+            }
+            return `
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase bg-slate-50">
+                            ${headers.map(h => `<th class="p-2.5 ${h.align === 'right' ? 'text-right' : h.align === 'center' ? 'text-center' : ''}">${escapeHtml(h.label)}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody class="text-xs text-slate-700 divide-y divide-slate-100">
+                        ${rowsHtml.join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function setRingkasanCards(items) {
+            const el = document.getElementById('previewRingkasan');
+            if (!items || !items.length) {
+                el.classList.add('hidden');
+                el.innerHTML = '';
+                return;
+            }
+            el.classList.remove('hidden');
+            el.innerHTML = items.map(it => `
+                <div class="border border-slate-200 rounded-lg p-3 bg-slate-50">
+                    <div class="text-[10px] font-bold uppercase text-slate-500">${escapeHtml(it.label)}</div>
+                    <div class="text-base font-extrabold ${it.colorClass || 'text-slate-800'} mt-0.5">${escapeHtml(it.value)}</div>
+                    ${it.sub ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(it.sub)}</div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        async function bangunDataMakerFallback(tglAwal, tglAkhir, sppgFilter) {
+            const [rawMaker, petugasRows] = await Promise.all([
+                fetchTabelAman('maker'),
+                fetchTabelAman('master_petugas')
+            ]);
+
+            let rows = (rawMaker || []).filter(r => {
+                const st = String(pickVal(r, ['statusmaker', 'status_maker', 'status'], '')).trim().toLowerCase();
+                return st === 'sudah maker';
+            });
+
+            if (typeof filterListSppg === 'function') {
+                rows = filterListSppg(currentProfil, rows);
+            }
+            if (sppgFilter && sppgFilter !== 'ALL') {
+                rows = rows.filter(r => String(r.idsppg || '').trim() === String(sppgFilter).trim());
+            }
+            rows = rows.filter(r => {
+                const tgl = getTanggalRow(r);
+                if (tgl && tglAwal && tgl < tglAwal) return false;
+                if (tgl && tglAkhir && tgl > tglAkhir) return false;
+                return true;
+            });
+
+            const poolPetugas = (sppgFilter && sppgFilter !== 'ALL')
+                ? petugasRows.filter(r => String(r.idsppg || '').trim() === String(sppgFilter).trim())
+                : petugasRows;
+            const picRow = poolPetugas.find(r => String(r.jabatan || '').toLowerCase().includes('pic'))
+                || petugasRows.find(r => String(r.jabatan || '').toLowerCase().includes('pic'))
+                || { nama: '____________________', nik: '____________________', jabatan: 'PIC Yayasan' };
+            const kepalaRow = poolPetugas.find(r => String(r.jabatan || '').toLowerCase().includes('kepala'))
+                || petugasRows.find(r => String(r.jabatan || '').toLowerCase().includes('kepala'))
+                || { nama: '____________________', nik: '____________________', jabatan: 'Kepala SPPG' };
+
+            const pejabat = {
+                pic: {
+                    nama: String(pickVal(picRow, ['nama', 'namapetugas', 'nama_petugas'], '____________________')),
+                    nik: String(pickVal(picRow, ['nik', 'nip', 'nip_nik'], '____________________')),
+                    jabatan: String(pickVal(picRow, ['jabatan'], 'PIC Yayasan'))
+                },
+                kepala: {
+                    nama: String(pickVal(kepalaRow, ['nama', 'namapetugas', 'nama_petugas'], '____________________')),
+                    nik: String(pickVal(kepalaRow, ['nik', 'nip', 'nip_nik'], '____________________')),
+                    jabatan: String(pickVal(kepalaRow, ['jabatan'], 'Kepala SPPG'))
+                }
+            };
+
+            const tglAcuan = tglAkhir || (rows[0] ? getTanggalRow(rows[0]) : '') || new Date().toISOString().slice(0, 10);
+            const mIso = String(tglAcuan).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            const thn = mIso ? mIso[1] : String(new Date().getFullYear());
+            const blnIdx = mIso ? Number(mIso[2]) - 1 : new Date().getMonth();
+            const hri = mIso ? mIso[3] : String(new Date().getDate()).padStart(2, '0');
+            const romawi = ROMAWI_BULAN[(blnIdx + 12) % 12] || 'I';
+            const kodeSppg = (sppgFilter && sppgFilter !== 'ALL') ? sppgFilter : String((rows[0] && rows[0].idsppg) || 'SPPG');
+            const noApproval = `APR-001/${hri}-${kodeSppg}/${romawi}/${thn}`;
+
+            const headers = [
+                'No.', 'Tanggal Maker', 'tanggalbast', 'Nomorbast', 'Kegiatan', 'Uraian',
+                'Nama Suplier', 'Nama Bank', 'Nomor Rekening', 'Nama Di rekening', 'Jumlah', 'Ket.'
+            ];
+
+            let totalJumlah = 0;
+            const parsed = rows.map((r, idx) => {
+                const tglMaker = formatTanggalSlashID(getTanggalRow(r));
+                const rawBast = pickVal(r, ['tanggalbast', 'tanggal_bast', 'tgl_bast'], '');
+                const tglBast = rawBast ? formatTanggalSlashID(rawBast) : '-';
+                const noBast = String(pickVal(r, ['nomorbast', 'nomor_bast', 'no_bast'], '-'));
+                const kegiatan = String(pickVal(r, ['jenisbarang', 'jenis_barang', 'kegiatan'], '-'));
+                const uraian = String(pickVal(r, ['namamaker', 'nama_maker', 'uraian'], '-'));
+                const namaSuplier = String(pickVal(r, ['nama_suplier', 'namasuplier', 'suplier'], '-'));
+                const namaBank = String(pickVal(r, ['namabankk_suplier', 'namabank_suplier', 'nama_bank', 'bank'], '-'));
+                const noRek = String(pickVal(r, ['nomorrekening_suplier', 'nomor_rekening_suplier', 'no_rekening', 'norekening'], '-'));
+                const namaRek = String(pickVal(r, ['namadirekening_suplier', 'nama_di_rekening', 'nama_rekening'], '-'));
+                const jumlahNum = num(pickVal(r, ['jumlah', 'nominal', 'total'], 0));
+                totalJumlah += jumlahNum;
+                return { no: idx + 1, tglMaker, tglBast, noBast, kegiatan, uraian, namaSuplier, namaBank, noRek, namaRek, jumlahNum };
+            });
+
+            const bodyHtml = parsed.map(d => `
+                <tr>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;text-align:center;color:#0f172a;">${d.no}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;white-space:nowrap;color:#0f172a;">${escapeHtml(d.tglMaker)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;white-space:nowrap;color:#0f172a;">${escapeHtml(d.tglBast)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">${escapeHtml(d.noBast)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">${escapeHtml(d.kegiatan)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">${escapeHtml(d.uraian)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">${escapeHtml(d.namaSuplier)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">${escapeHtml(d.namaBank)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">${escapeHtml(d.noRek)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">${escapeHtml(d.namaRek)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;text-align:right;font-weight:600;white-space:nowrap;color:#0f172a;">${fmtAngkaId(d.jumlahNum)}</td>
+                    <td style="border:1px solid #94a3b8;padding:5px 6px;color:#0f172a;">&nbsp;</td>
+                </tr>
+            `).join('');
+
+            const html = `
+                <div style="margin-top:10px;text-align:center;font-weight:700;text-decoration:underline;text-transform:uppercase;color:#0f172a;font-size:11.5pt;">
+                    PENGAJUAN APROVAL
+                </div>
+                <div style="text-align:center;font-weight:600;color:#0f172a;font-size:9.5pt;margin-top:2px;margin-bottom:12px;">
+                    No. ${escapeHtml(noApproval)}
+                </div>
+                <div style="color:#0f172a;font-size:9.5pt;line-height:1.45;margin-bottom:8px;">
+                    <div style="margin-bottom:6px;">yang bertanda tangan dibawah ini :</div>
+                    <table style="border-collapse:collapse;margin-bottom:8px;font-size:9.5pt;">
+                        <tbody>
+                            <tr>
+                                <td style="padding:1px 8px 1px 0;font-weight:600;width:90px;">Nama</td>
+                                <td style="padding:1px 6px 1px 0;">:</td>
+                                <td style="padding:1px 0;font-weight:600;">${escapeHtml(pejabat.pic.nama)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:1px 8px 1px 0;font-weight:600;">NIP/NIK</td>
+                                <td style="padding:1px 6px 1px 0;">:</td>
+                                <td style="padding:1px 0;">${escapeHtml(pejabat.pic.nik)}</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:1px 8px 1px 0;font-weight:600;">Jabatan</td>
+                                <td style="padding:1px 6px 1px 0;">:</td>
+                                <td style="padding:1px 0;">${escapeHtml(pejabat.pic.jabatan)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div>Mengajukan aproval atas maker yang telah dibuat, dengan rincian sebagai berikut :</div>
+                </div>
+                <table style="width:100%;border-collapse:collapse;border:1px solid #94a3b8;color:#0f172a;font-size:8.5pt;margin-top:8px;margin-bottom:14px;">
+                    <thead>
+                        <tr style="background-color:#f1f5f9;font-weight:700;text-align:center;">
+                            ${headers.map(h => `<th style="border:1px solid #94a3b8;padding:6px 5px;color:#0f172a;">${escapeHtml(h)}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${bodyHtml}
+                        <tr style="background-color:#f8fafc;font-weight:700;">
+                            <td colspan="10" style="border:1px solid #94a3b8;padding:6px 6px;text-align:right;color:#0f172a;">TOTAL</td>
+                            <td style="border:1px solid #94a3b8;padding:6px 6px;text-align:right;white-space:nowrap;color:#0f172a;">${fmtAngkaId(totalJumlah)}</td>
+                            <td style="border:1px solid #94a3b8;padding:6px 6px;color:#0f172a;">&nbsp;</td>
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+
+            const attachFooter = (sppg) => {
+                const kab = (sppg && sppg.kabupaten) ? sppg.kabupaten : 'Pangandaran';
+                const tglText = formatTanggalIndoPanjang(tglAcuan);
+                return `
+                    <div style="margin-top:14px;width:100%;color:#0f172a;font-size:9pt;line-height:1.4;">
+                        <div style="display:table;width:100%;table-layout:fixed;">
+                            <div style="display:table-cell;width:55%;"></div>
+                            <div style="display:table-cell;width:45%;text-align:center;vertical-align:top;">
+                                <div>${escapeHtml(kab)}, ${escapeHtml(tglText)}</div>
+                                <div style="font-weight:600;margin-top:2px;">Mitra/ PIC yayasan</div>
+                                <div style="height:48px;"></div>
+                                <div style="font-weight:700;text-decoration:underline;">${escapeHtml(pejabat.pic.nama)}</div>
+                                <div>NIP/NIK. ${escapeHtml(pejabat.pic.nik)}</div>
+                            </div>
+                        </div>
+                        <div style="margin-top:16px;display:table;width:100%;table-layout:fixed;">
+                            <div style="display:table-cell;width:55%;"></div>
+                            <div style="display:table-cell;width:45%;text-align:center;vertical-align:top;">
+                                <div style="font-weight:600;text-align:left;padding-left:24px;">Telah diperiksa dan di Aprove.</div>
+                                <div style="text-align:left;padding-left:24px;margin-top:2px;">Tanggal :</div>
+                                <div style="font-weight:600;margin-top:4px;">Kepala SPPG</div>
+                                <div style="height:48px;"></div>
+                                <div style="font-weight:700;text-decoration:underline;">${escapeHtml(pejabat.kepala.nama)}</div>
+                                <div>NIP/NIK. ${escapeHtml(pejabat.kepala.nik)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            };
+
+            const exportExcel = ({ filePrefix }) => {
+                if (typeof XLSX === 'undefined') return alert('Library SheetJS belum termuat.');
+                const aoa = [
+                    headers,
+                    ...parsed.map(d => [
+                        d.no, d.tglMaker, d.tglBast, d.noBast, d.kegiatan, d.uraian,
+                        d.namaSuplier, d.namaBank, d.noRek, d.namaRek, d.jumlahNum, ''
+                    ]),
+                    ['', '', '', '', '', '', '', '', '', 'TOTAL', totalJumlah, '']
+                ];
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                XLSX.utils.book_append_sheet(wb, ws, 'Data Maker');
+                XLSX.writeFile(wb, `${filePrefix || 'pengajuan_approval_maker'}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            };
+
+            const exportMakerPdfLandscape = ({ sppg, filePrefix }) => {
+                if (!window.jspdf || !window.jspdf.jsPDF) return alert('Library jsPDF belum termuat.');
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const marginX = 12;
+                const usableW = pageWidth - (marginX * 2);
+                const centerX = pageWidth / 2;
+                let y = 12;
+
+                const namaSppg = String((sppg && sppg.namasppg) || 'DAPUR SEHAT AKBAR SENTOSA').toUpperCase();
+                doc.setTextColor(15, 23, 42);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9.5);
+                doc.text('SATUAN PELAYANAN PEMENUHAN GIZI (SPPG)', centerX, y, { align: 'center' });
+                y += 4.8;
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(12);
+                doc.text(namaSppg, centerX, y, { align: 'center' });
+                y += 4.3;
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8.5);
+                doc.text(`Alamat : ${(sppg && sppg.alamat) || '-'} RT ${(sppg && sppg.rt) || '-'} RW ${(sppg && sppg.rw) || '-'} Desa ${(sppg && sppg.desa) || '-'}`, centerX, y, { align: 'center' });
+                y += 3.8;
+                doc.text(`Kecamatan ${(sppg && sppg.kecamatan) || '-'} Kabupaten ${(sppg && sppg.kabupaten) || '-'}`, centerX, y, { align: 'center' });
+                y += 3.8;
+                doc.text(String((sppg && sppg.propinsi) || '-'), centerX, y, { align: 'center' });
+                y += 3.8;
+                doc.text(`Email : ${(sppg && sppg.email) || '-'} | Telp : ${(sppg && sppg.notelp) || '-'}`, centerX, y, { align: 'center' });
+                y += 2.8;
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.6);
+                doc.line(marginX, y, pageWidth - marginX, y);
+                y += 1.1;
+                doc.setLineWidth(0.2);
+                doc.line(marginX, y, pageWidth - marginX, y);
+                y += 5.5;
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(11);
+                doc.text('PENGAJUAN APROVAL', centerX, y, { align: 'center' });
+                y += 4.8;
+                doc.setFontSize(9.5);
+                doc.text(`No. ${noApproval}`, centerX, y, { align: 'center' });
+                y += 6;
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9);
+                doc.text('yang bertanda tangan dibawah ini :', marginX, y);
+                y += 4.2;
+                [
+                    ['Nama', pejabat.pic.nama, true],
+                    ['NIP/NIK', pejabat.pic.nik, false],
+                    ['Jabatan', pejabat.pic.jabatan, false]
+                ].forEach(([lbl, val, b]) => {
+                    doc.setFont('helvetica', 'bold');
+                    doc.text(lbl, marginX, y);
+                    doc.setFont('helvetica', 'normal');
+                    doc.text(':', marginX + 22, y);
+                    doc.setFont('helvetica', b ? 'bold' : 'normal');
+                    doc.text(String(val || '-'), marginX + 25, y);
+                    y += 4;
+                });
+                y += 1;
+                doc.setFont('helvetica', 'normal');
+                doc.text('Mengajukan aproval atas maker yang telah dibuat, dengan rincian sebagai berikut :', marginX, y);
+                y += 3;
+
+                const body = parsed.map(d => [
+                    String(d.no), d.tglMaker, d.tglBast, d.noBast, d.kegiatan, d.uraian,
+                    d.namaSuplier, d.namaBank, d.noRek, d.namaRek, fmtAngkaId(d.jumlahNum), ''
+                ]);
+                body.push([
+                    { content: 'TOTAL', colSpan: 10, styles: { halign: 'right', fontStyle: 'bold', fillColor: [248, 250, 252] } },
+                    { content: fmtAngkaId(totalJumlah), styles: { halign: 'right', fontStyle: 'bold', fillColor: [248, 250, 252] } },
+                    { content: '', styles: { fillColor: [248, 250, 252] } }
+                ]);
+
+                doc.autoTable({
+                    startY: y,
+                    margin: { left: marginX, right: marginX, top: 12, bottom: 12 },
+                    tableWidth: usableW,
+                    head: [headers],
+                    body,
+                    theme: 'grid',
+                    styles: {
+                        font: 'helvetica', fontSize: 7, textColor: [15, 23, 42],
+                        lineColor: [148, 163, 184], lineWidth: 0.25,
+                        cellPadding: { top: 1.8, right: 1.3, bottom: 1.8, left: 1.3 }, overflow: 'linebreak'
+                    },
+                    headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold', halign: 'center', valign: 'middle' },
+                    columnStyles: {
+                        0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 18, halign: 'center' }, 2: { cellWidth: 18, halign: 'center' },
+                        3: { cellWidth: 38, halign: 'left' }, 4: { cellWidth: 19, halign: 'left' }, 5: { cellWidth: 52, halign: 'left' },
+                        6: { cellWidth: 29, halign: 'left' }, 7: { cellWidth: 17, halign: 'left' }, 8: { cellWidth: 26, halign: 'left' },
+                        9: { cellWidth: 22, halign: 'left' }, 10: { cellWidth: 24, halign: 'right' }, 11: { cellWidth: 13, halign: 'center' }
+                    }
+                });
+
+                let signY = (doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : y) + 6;
+                const kab = (sppg && sppg.kabupaten) ? sppg.kabupaten : 'Pangandaran';
+                const tglText = formatTanggalIndoPanjang(tglAcuan);
+                const signX = marginX + (usableW * 0.72);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9);
+                doc.text(`${kab}, ${tglText}`, signX, signY, { align: 'center' });
+                signY += 4.2;
+                doc.setFont('helvetica', 'bold');
+                doc.text('Mitra/ PIC yayasan', signX, signY, { align: 'center' });
+                signY += 16;
+                doc.text(String(pejabat.pic.nama), signX, signY, { align: 'center' });
+                signY += 4;
+                doc.setFont('helvetica', 'normal');
+                doc.text(`NIP/NIK. ${pejabat.pic.nik}`, signX, signY, { align: 'center' });
+                signY += 7;
+                doc.setFont('helvetica', 'bold');
+                doc.text('Telah diperiksa dan di Aprove.', signX - 28, signY, { align: 'left' });
+                signY += 4;
+                doc.setFont('helvetica', 'normal');
+                doc.text('Tanggal :', signX - 28, signY, { align: 'left' });
+                signY += 4.4;
+                doc.setFont('helvetica', 'bold');
+                doc.text('Kepala SPPG', signX, signY, { align: 'center' });
+                signY += 16;
+                doc.text(String(pejabat.kepala.nama), signX, signY, { align: 'center' });
+                signY += 4;
+                doc.setFont('helvetica', 'normal');
+                doc.text(`NIP/NIK. ${pejabat.kepala.nik}`, signX, signY, { align: 'center' });
+
+                doc.save(`${filePrefix || 'pengajuan_approval_maker'}_${new Date().toISOString().slice(0, 10)}.pdf`);
+            };
+
+            return {
+                count: parsed.length,
+                html,
+                attachFooter,
+                excelPayload: { filePrefix: 'pengajuan_approval_maker' },
+                exportExcel,
+                exportMakerPdfLandscape
+            };
+        }
+
+        async function bangunKontenLaporanFallback(jenis, tglAwal, tglAkhir, sppgFilter) {
+            if (jenis === 'data_maker') {
+                return await bangunDataMakerFallback(tglAwal, tglAkhir, sppgFilter);
+            }
+
+            if (jenis === 'data_kpm') {
+                const rows = (await fetchTabelAman('master_kpm')).filter(r => lolosPeriodeDanSppg(r, tglAwal, tglAkhir, sppgFilter));
+                const html = rows.map(r => `
+                    <tr>
+                        <td class="p-2.5 font-mono text-[11px]">${escapeHtml(pickVal(r, ['idkpm', 'id']))}</td>
+                        <td class="p-2.5 font-semibold">${escapeHtml(pickVal(r, ['nama', 'namakpm', 'nama_kpm']))}</td>
+                        <td class="p-2.5 font-mono text-[11px]">${escapeHtml(pickVal(r, ['idsppg']))}</td>
+                        <td class="p-2.5">${escapeHtml(pickVal(r, ['kategori', 'jenis_kpm', 'sasaran']))}</td>
+                        <td class="p-2.5">${escapeHtml(pickVal(r, ['alamat', 'desa', 'wilayah']))}</td>
+                    </tr>
+                `);
+                return {
+                    count: rows.length,
+                    html: renderTabelGenerik([
+                        { label: 'ID KPM' }, { label: 'Nama / Penerima' }, { label: 'SPPG' }, { label: 'Kategori' }, { label: 'Alamat / Wilayah' }
+                    ], html)
+                };
+            }
+
+            if (jenis === 'data_kpm_on_going') {
+                const rows = (await fetchTabelAman('data_pm_on_going', 'tanggal')).filter(r => lolosPeriodeDanSppg(r, tglAwal, tglAkhir, sppgFilter));
+                const html = rows.map(r => `
+                    <tr>
+                        <td class="p-2.5 whitespace-nowrap">${escapeHtml(getTanggalRow(r) || '-')}</td>
+                        <td class="p-2.5 font-mono text-[11px]">${escapeHtml(pickVal(r, ['idsppg']))}</td>
+                        <td class="p-2.5 font-semibold">${escapeHtml(pickVal(r, ['nama_kpm', 'namakpm', 'nama', 'idkpm']))}</td>
+                        <td class="p-2.5">${escapeHtml(pickVal(r, ['status', 'keterangan', 'catatan']))}</td>
+                        <td class="p-2.5 text-right font-semibold">${escapeHtml(pickVal(r, ['jumlah', 'porsi', 'total'], '1'))}</td>
+                    </tr>
+                `);
+                return {
+                    count: rows.length,
+                    html: renderTabelGenerik([
+                        { label: 'Tanggal' }, { label: 'SPPG' }, { label: 'KPM' }, { label: 'Status / Keterangan' }, { label: 'Jumlah', align: 'right' }
+                    ], html)
+                };
+            }
+
+            if (jenis === 'absen_relawan') {
+                const rows = (await fetchTabelAman('absen_relawan', 'tanggal')).filter(r => lolosPeriodeDanSppg(r, tglAwal, tglAkhir, sppgFilter));
+                const html = rows.map(r => `
+                    <tr>
+                        <td class="p-2.5 whitespace-nowrap">${escapeHtml(getTanggalRow(r) || '-')}</td>
+                        <td class="p-2.5 font-mono text-[11px]">${escapeHtml(pickVal(r, ['idsppg']))}</td>
+                        <td class="p-2.5 font-semibold">${escapeHtml(pickVal(r, ['nama_relawan', 'namarelawan', 'nama', 'idrelawan']))}</td>
+                        <td class="p-2.5">${escapeHtml(pickVal(r, ['status_hadir', 'status', 'kehadiran']))}</td>
+                        <td class="p-2.5">${escapeHtml(pickVal(r, ['keterangan', 'catatan']))}</td>
+                    </tr>
+                `);
+                return {
+                    count: rows.length,
+                    html: renderTabelGenerik([
+                        { label: 'Tanggal' }, { label: 'SPPG' }, { label: 'Relawan' }, { label: 'Status' }, { label: 'Keterangan' }
+                    ], html)
+                };
+            }
+
+            const trxRows = (await fetchTabelAman('master_transaksi', 'tanggal'))
+                .filter(r => lolosPeriodeDanSppg(r, tglAwal, tglAkhir, sppgFilter));
+
+            if (jenis === 'cash_flow' || jenis === 'bku' || jenis === 'bku_bank') {
+                const filtered = jenis === 'bku_bank'
+                    ? trxRows.filter(r => String(r.metode_kas || 'BANK').toUpperCase().trim() === 'BANK')
+                    : trxRows;
+
+                let totalMasuk = 0;
+                let totalKeluar = 0;
+                let saldoJalan = 0;
+
+                const ordered = [...filtered].reverse();
+                const html = ordered.map(r => {
+                    const jns = String(r.jenis_transaksi || '').toUpperCase().trim();
+                    const nom = num(r.nominal);
+                    const uraian = String(r.uraian || '');
+
+                    let masuk = 0;
+                    let keluar = 0;
+
+                    if (jns === 'SALDO_AWAL' || jns === 'PEMASUKAN') {
+                        masuk = nom;
+                    } else if (jns === 'PENGELUARAN') {
+                        keluar = nom;
+                    } else if (jns === 'MUTASI_POS') {
+                        if (uraian.includes('] Mutasi ke ')) keluar = nom;
+                        else if (uraian.includes('] Mutasi dari ')) masuk = nom;
+                    }
+
+                    totalMasuk += masuk;
+                    totalKeluar += keluar;
+                    saldoJalan += (masuk - keluar);
+
+                    return `
+                        <tr>
+                            <td class="p-2.5 font-mono text-[11px]">${escapeHtml(pickVal(r, ['idkeuangan', 'id']))}</td>
+                            <td class="p-2.5 whitespace-nowrap">${escapeHtml(getTanggalRow(r) || '-')}</td>
+                            <td class="p-2.5 font-mono text-[11px]">${escapeHtml(pickVal(r, ['idsppg']))}</td>
+                            <td class="p-2.5">${escapeHtml(uraian || '-')}</td>
+                            <td class="p-2.5 text-right font-semibold text-emerald-700">${masuk > 0 ? rupiah(masuk) : '-'}</td>
+                            <td class="p-2.5 text-right font-semibold text-rose-700">${keluar > 0 ? rupiah(keluar) : '-'}</td>
+                            <td class="p-2.5 text-right font-bold text-slate-800">${rupiah(saldoJalan)}</td>
+                        </tr>
+                    `;
+                });
+
+                setRingkasanCards([
+                    { label: 'Total Kas / Dana Masuk', value: rupiah(totalMasuk), colorClass: 'text-emerald-700' },
+                    { label: 'Total Kas / Dana Keluar', value: rupiah(totalKeluar), colorClass: 'text-rose-700' },
+                    { label: 'Saldo Akhir', value: rupiah(totalMasuk - totalKeluar), colorClass: 'text-blue-700' }
+                ]);
+
+                return {
+                    count: ordered.length,
+                    html: renderTabelGenerik([
+                        { label: 'ID Trx' }, { label: 'Tanggal' }, { label: 'SPPG' }, { label: 'Uraian' },
+                        { label: 'Masuk', align: 'right' }, { label: 'Keluar', align: 'right' }, { label: 'Saldo', align: 'right' }
+                    ], html)
+                };
+            }
+
+            if (jenis === 'lra') {
+                const posList = ['Bahan Baku', 'Operasional', 'Insentif SPPG'];
+                const rekap = {
+                    'Bahan Baku': { anggaran: 0, realisasi: 0 },
+                    'Operasional': { anggaran: 0, realisasi: 0 },
+                    'Insentif SPPG': { anggaran: 0, realisasi: 0 }
+                };
+
+                trxRows.forEach(r => {
+                    const pos = String(r.jenis_pos || '').trim();
+                    if (!rekap[pos]) return;
+                    const jns = String(r.jenis_transaksi || '').toUpperCase().trim();
+                    const nom = num(r.nominal);
+                    const uraian = String(r.uraian || '');
+
+                    if (jns === 'SALDO_AWAL' || jns === 'PEMASUKAN') {
+                        rekap[pos].anggaran += nom;
+                    } else if (jns === 'PENGELUARAN') {
+                        rekap[pos].realisasi += nom;
+                    } else if (jns === 'MUTASI_POS') {
+                        if (uraian.includes('] Mutasi ke ')) rekap[pos].anggaran -= nom;
+                        else if (uraian.includes('] Mutasi dari ')) rekap[pos].anggaran += nom;
+                    }
+                });
+
+                let sumAngg = 0;
+                let sumReal = 0;
+                const html = posList.map(p => {
+                    const angg = rekap[p].anggaran;
+                    const real = rekap[p].realisasi;
+                    const sisa = angg - real;
+                    const persen = angg > 0 ? ((real / angg) * 100).toFixed(1) + '%' : '0.0%';
+                    sumAngg += angg;
+                    sumReal += real;
+                    return `
+                        <tr>
+                            <td class="p-2.5 font-semibold">${escapeHtml(p)}</td>
+                            <td class="p-2.5 text-right">${rupiah(angg)}</td>
+                            <td class="p-2.5 text-right font-semibold text-rose-700">${rupiah(real)}</td>
+                            <td class="p-2.5 text-right font-bold ${sisa < 0 ? 'text-rose-700' : 'text-emerald-700'}">${rupiah(sisa)}</td>
+                            <td class="p-2.5 text-right font-mono text-xs">${escapeHtml(persen)}</td>
+                        </tr>
+                    `;
+                });
+
+                const totalSisa = sumAngg - sumReal;
+                const totalPersen = sumAngg > 0 ? ((sumReal / sumAngg) * 100).toFixed(1) + '%' : '0.0%';
+
+                setRingkasanCards([
+                    { label: 'Total Anggaran Tersedia', value: rupiah(sumAngg), colorClass: 'text-blue-700' },
+                    { label: 'Total Realisasi Belanja', value: rupiah(sumReal), colorClass: 'text-rose-700' },
+                    { label: 'Sisa Anggaran & Serapan', value: `${rupiah(totalSisa)} (${totalPersen})`, colorClass: 'text-emerald-700' }
+                ]);
+
+                return {
+                    count: posList.length,
+                    html: renderTabelGenerik([
+                        { label: 'Pos Anggaran' }, { label: 'Anggaran', align: 'right' },
+                        { label: 'Realisasi', align: 'right' }, { label: 'Sisa', align: 'right' }, { label: 'Serapan', align: 'right' }
+                    ], html)
+                };
+            }
+
+            return { count: 0, html: '<p class="text-sm text-slate-400 py-6 text-center">Jenis laporan tidak dikenali.</p>' };
+        }
+
+        function getKuitansiTerpilihItems() {
+            const pilihan = (document.getElementById('selItemKuitansi') && document.getElementById('selItemKuitansi').value) || 'ALL';
+            if (pilihan === 'ALL') return LIST_KUITANSI_CACHE;
+            return LIST_KUITANSI_CACHE.filter(r => String(r.idMaker || '') === pilihan);
+        }
+
+        function renderKuitansiTerpilih() {
+            const modul = (window.REPORT_REGISTRY || {}).kuitansi || null;
+            const daftar = getKuitansiTerpilihItems();
+            const pilihan = (document.getElementById('selItemKuitansi') && document.getElementById('selItemKuitansi').value) || 'ALL';
+
+            document.getElementById('previewJumlahBaris').textContent = `${daftar.length} lembar (1 kuitansi / halaman A4 Portrait)`;
+
+            if (!daftar.length) {
+                setRingkasanCards([]);
+                LAST_EXPORT_CTX = null;
+                document.getElementById('previewKonten').innerHTML =
+                    `<p class="text-sm text-slate-400 py-6 text-center">Tidak ada data kuitansi pada filter yang dipilih.</p>`;
+                return;
+            }
+
+            const totalNom = daftar.reduce((acc, it) => acc + num(it.jumlahNum), 0);
+            setRingkasanCards([
+                { label: 'Jumlah Lembar (A4 Portrait)', value: `${daftar.length} halaman` },
+                { label: 'Total Nominal Kuitansi', value: rupiah(totalNom), colorClass: 'text-rose-700' },
+                { label: 'Mode Cetak', value: pilihan === 'ALL' ? 'Semua Kuitansi (1/hal)' : `1 Kuitansi (${pilihan})` }
+            ]);
+
+            LAST_EXPORT_CTX = {
+                modul,
+                sppg: KUITANSI_CTX_CACHE.sppg,
+                kepala: KUITANSI_CTX_CACHE.kepala,
+                tglAkhir: KUITANSI_CTX_CACHE.tglAkhir,
+                excelPayload: {
+                    items: daftar,
+                    tglAkhir: KUITANSI_CTX_CACHE.tglAkhir,
+                    kepala: KUITANSI_CTX_CACHE.kepala,
+                    filePrefix: 'kuitansi'
+                },
+                judulBody: 'KUITANSI',
+                filePrefix: 'kuitansi'
+            };
+
+            document.getElementById('previewKonten').innerHTML = modul && typeof modul.renderItemsHtml === 'function'
+                ? modul.renderItemsHtml(daftar, KUITANSI_CTX_CACHE.sppg, KUITANSI_CTX_CACHE.tglAkhir, KUITANSI_CTX_CACHE.kepala)
+                : '';
+        }
+
+        function onJenisLaporanChange() {
+            const jenis = document.getElementById('selJenisLaporan').value;
+            const boxKuitansi = document.getElementById('boxFilterKuitansi');
+            boxKuitansi.classList.toggle('hidden', jenis !== 'kuitansi');
+            muatPreviewLaporan();
+        }
+
+        async function muatPreviewLaporan() {
+            const jenis = document.getElementById('selJenisLaporan').value;
+            const tglAwal = document.getElementById('tglAwal').value || '';
+            const tglAkhir = document.getElementById('tglAkhir').value || '';
+            const sppgFilter = document.getElementById('fltSppgLaporan').value || 'ALL';
+            const registry = window.REPORT_REGISTRY || {};
+            const modul = registry[jenis] || null;
+
+            document.getElementById('previewJudul').textContent = (modul && modul.label) || JUDUL_LAPORAN[jenis] || 'Laporan';
+            const periodeLabel = (tglAwal || tglAkhir)
+                ? `${tglAwal || 'Awal'} s/d ${tglAkhir || 'Sekarang'}`
+                : 'Semua Tanggal';
+            const sppgLabel = sppgFilter && sppgFilter !== 'ALL' ? sppgFilter : 'Semua SPPG';
+            document.getElementById('previewMeta').textContent = `Periode: ${periodeLabel} • SPPG: ${sppgLabel}`;
+            document.getElementById('previewDicetakPada').textContent = new Date().toLocaleString('id-ID');
+
+            const kontenEl = document.getElementById('previewKonten');
+            kontenEl.innerHTML = `<p class="text-sm text-slate-400 py-6 text-center">Memuat data laporan...</p>`;
+
+            try {
+                if (jenis === 'kuitansi' && modul && typeof modul.buildKuitansiData === 'function') {
+                    setRingkasanCards([]);
+                    const [dataKuitansi, sppg] = await Promise.all([
+                        modul.buildKuitansiData({ profil: currentProfil, tglAwal, tglAkhir, sppgFilter }),
+                        typeof fetchInfoSppgUntukReport === 'function' ? fetchInfoSppgUntukReport(sppgFilter) : Promise.resolve(null)
+                    ]);
+
+                    LIST_KUITANSI_CACHE = dataKuitansi.items || [];
+                    KUITANSI_CTX_CACHE = {
+                        sppg,
+                        tglAkhir,
+                        kepala: dataKuitansi.kepala
+                    };
+
+                    const selItem = document.getElementById('selItemKuitansi');
+                    const prevVal = selItem.value;
+                    selItem.innerHTML = `<option value="ALL">Semua Kuitansi pada Periode Ini (${LIST_KUITANSI_CACHE.length})</option>` + LIST_KUITANSI_CACHE.map(it => {
+                        const label = `${it.idMaker} • ${it.tanggalFmt} • ${it.posAnggaran} • ${it.jumlahNominalFmt}`;
+                        return `<option value="${escapeHtml(it.idMaker)}">${escapeHtml(label)}</option>`;
+                    }).join('');
+                    if ([...selItem.options].some(o => o.value === prevVal)) {
+                        selItem.value = prevVal;
+                    }
+
+                    renderKuitansiTerpilih();
+                    return;
+                }
+
+                if (modul && typeof modul.buildBody === 'function') {
+                    setRingkasanCards([]);
+                    const [sppg, kepala] = await Promise.all([
+                        fetchInfoSppgUntukReport(sppgFilter),
+                        fetchKepalaSppg(sppgFilter)
+                    ]);
+                    const bodyRes = await modul.buildBody({
+                        profil: currentProfil,
+                        tglAwal,
+                        tglAkhir,
+                        sppgFilter
+                    });
+
+                    const headHtml = bodyRes.skipDefaultHead ? '' : buildHtmlHeadReport(sppg);
+                    const footerHtml = typeof bodyRes.attachFooter === 'function'
+                        ? bodyRes.attachFooter(sppg)
+                        : buildHtmlFooterReport(sppg, tglAkhir, kepala);
+
+                    document.getElementById('previewJumlahBaris').textContent = String(bodyRes.count || 0);
+                    kontenEl.innerHTML =
+                        headHtml +
+                        (bodyRes.html || '') +
+                        footerHtml;
+
+                    LAST_EXPORT_CTX = {
+                        modul,
+                        sppg,
+                        kepala,
+                        tglAkhir,
+                        excelPayload: bodyRes.excelPayload || null,
+                        judulBody: modul.judulBody || JUDUL_LAPORAN[jenis] || 'LAPORAN',
+                        filePrefix: modul.filePrefix || jenis
+                    };
+                    return;
+                }
+
+                const res = await bangunKontenLaporanFallback(jenis, tglAwal, tglAkhir, sppgFilter);
+                if (jenis === 'data_maker' && res && res.html) {
+                    setRingkasanCards([]);
+                    const sppg = await fetchInfoSppgUntukReport(sppgFilter);
+                    const footerHtml = typeof res.attachFooter === 'function' ? res.attachFooter(sppg) : '';
+                    document.getElementById('previewJumlahBaris').textContent = String(res.count || 0);
+                    kontenEl.innerHTML = buildHtmlHeadReport(sppg) + res.html + footerHtml;
+                    LAST_EXPORT_CTX = {
+                        modul: {
+                            exportExcel: res.exportExcel,
+                            exportMakerPdfLandscape: res.exportMakerPdfLandscape
+                        },
+                        sppg,
+                        tglAkhir,
+                        excelPayload: res.excelPayload || null,
+                        judulBody: 'PENGAJUAN APROVAL',
+                        filePrefix: 'pengajuan_approval_maker'
+                    };
+                    return;
+                }
+
+                LAST_EXPORT_CTX = null;
+                document.getElementById('previewJumlahBaris').textContent = String(res.count || 0);
+                kontenEl.innerHTML = res.html;
+            } catch (err) {
+                LAST_EXPORT_CTX = null;
+                setRingkasanCards([]);
+                document.getElementById('previewJumlahBaris').textContent = '0';
+                kontenEl.innerHTML = `<div class="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        function downloadExcelLaporan() {
+            const jenis = document.getElementById('selJenisLaporan').value;
+            const modul = (window.REPORT_REGISTRY || {})[jenis] || (LAST_EXPORT_CTX && LAST_EXPORT_CTX.modul) || null;
+
+            if ((jenis === 'data_petugas' || jenis === 'rab' || jenis === 'data_maker' || jenis === 'kuitansi') && modul && typeof modul.exportExcel === 'function' && LAST_EXPORT_CTX && LAST_EXPORT_CTX.excelPayload) {
+                modul.exportExcel({
+                    sppg: LAST_EXPORT_CTX.sppg,
+                    kepala: LAST_EXPORT_CTX.kepala,
+                    tglAkhir: LAST_EXPORT_CTX.tglAkhir,
+                    ...LAST_EXPORT_CTX.excelPayload
+                });
+                return;
+            }
+
+            if (LAST_EXPORT_CTX && typeof exportCurrentReportToExcel === 'function') {
+                exportCurrentReportToExcel(LAST_EXPORT_CTX);
+                return;
+            }
+            if (typeof XLSX === 'undefined') {
+                alert('Library SheetJS belum termuat.');
+                return;
+            }
+            const tableEl = document.querySelector('#previewKonten table');
+            if (!tableEl) {
+                alert('Tidak ada tabel data untuk diunduh ke Excel pada tampilan saat ini.');
+                return;
+            }
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.table_to_sheet(tableEl);
+            XLSX.utils.book_append_sheet(wb, ws, 'Laporan');
+            XLSX.writeFile(wb, `${jenis}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        }
+
+        async function renderHtmlKePdfLandscape(htmlContent, outFilename) {
+            const TARGET_WIDTH = 1040;
+
+            const hostStage = document.createElement('div');
+            hostStage.style.position = 'fixed';
+            hostStage.style.left = '0';
+            hostStage.style.top = '0';
+            hostStage.style.width = `${TARGET_WIDTH}px`;
+            hostStage.style.zIndex = '-9999';
+            hostStage.style.background = '#ffffff';
+            hostStage.style.pointerEvents = 'none';
+            hostStage.style.margin = '0';
+            hostStage.style.padding = '0';
+
+            const wrapper = document.createElement('div');
+            wrapper.style.width = `${TARGET_WIDTH}px`;
+            wrapper.style.maxWidth = `${TARGET_WIDTH}px`;
+            wrapper.style.background = '#ffffff';
+            wrapper.style.color = '#0f172a';
+            wrapper.style.padding = '0';
+            wrapper.style.margin = '0';
+            wrapper.style.boxSizing = 'border-box';
+            wrapper.style.overflow = 'visible';
+
+            const fixStyle = document.createElement('style');
+            fixStyle.textContent = `
+                * { box-sizing: border-box !important; }
+                img { max-width: 100% !important; height: auto !important; }
+                table { max-width: 100% !important; }
+            `;
+            wrapper.appendChild(fixStyle);
+
+            const contentHolder = document.createElement('div');
+            contentHolder.style.width = '100%';
+            contentHolder.style.margin = '0';
+            contentHolder.style.padding = '0';
+            contentHolder.innerHTML = htmlContent;
+            wrapper.appendChild(contentHolder);
+
+            hostStage.appendChild(wrapper);
+            document.body.appendChild(hostStage);
+
+            try {
+                const svgs = Array.from(wrapper.querySelectorAll('svg'));
+                for (const svg of svgs) {
+                    const rect = svg.getBoundingClientRect();
+                    const w = Number(svg.getAttribute('width')) || Math.max(300, Math.round(rect.width)) || 420;
+                    const h = Number(svg.getAttribute('height')) || Math.max(150, Math.round(rect.height)) || 195;
+
+                    if (!svg.getAttribute('viewBox')) {
+                        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+                    }
+                    svg.setAttribute('width', String(w));
+                    svg.setAttribute('height', String(h));
+
+                    const serializer = new XMLSerializer();
+                    const svgString = serializer.serializeToString(svg);
+                    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+                    const url = URL.createObjectURL(svgBlob);
+
+                    await new Promise((resolve) => {
+                        const img = new Image();
+                        img.onload = function () {
+                            const canvas = document.createElement('canvas');
+                            const scale = 3;
+                            canvas.width = w * scale;
+                            canvas.height = h * scale;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                            const pngImg = document.createElement('img');
+                            pngImg.src = canvas.toDataURL('image/png');
+                            pngImg.style.width = '100%';
+                            pngImg.style.maxWidth = '100%';
+                            pngImg.style.height = 'auto';
+                            pngImg.style.display = 'block';
+
+                            svg.parentNode.replaceChild(pngImg, svg);
+                            URL.revokeObjectURL(url);
+                            resolve();
+                        };
+                        img.onerror = function () {
+                            URL.revokeObjectURL(url);
+                            resolve();
+                        };
+                        img.src = url;
+                    });
+                }
+
+                const opt = {
+                    margin: [10, 10, 10, 10],
+                    filename: outFilename,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        width: TARGET_WIDTH,
+                        windowWidth: TARGET_WIDTH,
+                        x: 0,
+                        y: 0,
+                        scrollX: 0,
+                        scrollY: 0
+                    },
+                    jsPDF: {
+                        unit: 'mm',
+                        format: 'a4',
+                        orientation: 'landscape'
+                    },
+                    pagebreak: { mode: ['css', 'legacy'] }
+                };
+
+                await html2pdf().set(opt).from(wrapper).save();
+            } finally {
+                if (hostStage.parentNode) {
+                    hostStage.parentNode.removeChild(hostStage);
+                }
+            }
+        }
+
+        async function cetakKePdf() {
+            document.getElementById('previewDicetakPada').textContent = new Date().toLocaleString('id-ID');
+            const jenis = document.getElementById('selJenisLaporan').value;
+            const modul = (window.REPORT_REGISTRY || {})[jenis] || (LAST_EXPORT_CTX && LAST_EXPORT_CTX.modul) || null;
+            const kontenEl = document.getElementById('previewKonten');
+            const prefix = (LAST_EXPORT_CTX && LAST_EXPORT_CTX.filePrefix) || jenis || 'laporan';
+            const filename = `${prefix}_${new Date().toISOString().slice(0, 10)}.pdf`;
+
+            if (jenis === 'data_petugas' && modul && typeof modul.exportPetugasPdf === 'function' && LAST_EXPORT_CTX && LAST_EXPORT_CTX.excelPayload) {
+                modul.exportPetugasPdf({
+                    sppg: LAST_EXPORT_CTX.sppg,
+                    kepala: LAST_EXPORT_CTX.kepala,
+                    tglAkhir: LAST_EXPORT_CTX.tglAkhir,
+                    filePrefix: prefix,
+                    ...LAST_EXPORT_CTX.excelPayload
+                });
+                return;
+            }
+
+            if (jenis === 'kuitansi' && modul && typeof modul.exportKuitansiPdf === 'function' && LAST_EXPORT_CTX && LAST_EXPORT_CTX.excelPayload) {
+                if (!LAST_EXPORT_CTX.excelPayload.items || !LAST_EXPORT_CTX.excelPayload.items.length) {
+                    alert('Tidak ada data kuitansi untuk dicetak ke PDF.');
+                    return;
+                }
+                modul.exportKuitansiPdf({
+                    sppg: LAST_EXPORT_CTX.sppg,
+                    filePrefix: prefix,
+                    ...LAST_EXPORT_CTX.excelPayload
+                });
+                return;
+            }
+
+            if (jenis === 'po_barang' && modul && typeof modul.exportPoPdfPortrait === 'function' && LAST_EXPORT_CTX && LAST_EXPORT_CTX.excelPayload) {
+                modul.exportPoPdfPortrait({
+                    sppg: LAST_EXPORT_CTX.sppg,
+                    filePrefix: prefix,
+                    ...LAST_EXPORT_CTX.excelPayload
+                });
+                return;
+            }
+
+            if (jenis === 'bast_barang' && modul && typeof modul.exportBastPdfPortrait === 'function' && LAST_EXPORT_CTX && LAST_EXPORT_CTX.excelPayload) {
+                modul.exportBastPdfPortrait({
+                    sppg: LAST_EXPORT_CTX.sppg,
+                    filePrefix: prefix,
+                    ...LAST_EXPORT_CTX.excelPayload
+                });
+                return;
+            }
+
+            if (jenis === 'data_maker' && modul && typeof modul.exportMakerPdfLandscape === 'function' && LAST_EXPORT_CTX && LAST_EXPORT_CTX.excelPayload) {
+                modul.exportMakerPdfLandscape({
+                    sppg: LAST_EXPORT_CTX.sppg,
+                    filePrefix: prefix,
+                    ...LAST_EXPORT_CTX.excelPayload
+                });
+                return;
+            }
+
+            if (jenis === 'rab' && typeof html2pdf !== 'undefined' && kontenEl) {
+                await renderHtmlKePdfLandscape(kontenEl.innerHTML, filename);
+                return;
+            }
+
+            if (LAST_EXPORT_CTX && typeof exportCurrentReportToPdf === 'function') {
+                exportCurrentReportToPdf(LAST_EXPORT_CTX);
+                return;
+            }
+            if (typeof exportDomTableToPdfFallback === 'function') {
+                exportDomTableToPdfFallback(
+                    document.getElementById('previewJudul').textContent || 'LAPORAN',
+                    document.getElementById('selJenisLaporan').value || 'laporan'
+                );
+                return;
+            }
+            window.print();
+        }
+
+        async function loadPilihanSppg(profil) {
+            const sel = document.getElementById('fltSppgLaporan');
+            const { data } = await _supabase.rpc('list_master_sppg');
+            const list = filterListSppg(profil, data || []);
+
+            if (harusFilterSppg(profil)) {
+                const myId = getMyIdSppg(profil);
+                sel.innerHTML = `<option value="${escapeHtml(myId)}">${escapeHtml(myId)}</option>`;
+                sel.value = myId;
+                sel.disabled = true;
+            } else {
+                sel.innerHTML = `<option value="ALL">Semua SPPG</option>` + list.map(s =>
+                    `<option value="${escapeHtml(s.idsppg)}">${escapeHtml(s.idsppg)} - ${escapeHtml(s.namasppg || '')}</option>`
+                ).join('');
+                sel.disabled = false;
+            }
+        }
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('cetak_laporan');
+            if (!auth) return;
+            currentProfil = auth.profil;
+
+            document.getElementById('userName').textContent = currentProfil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (currentProfil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(currentProfil.role);
+
+            if (harusFilterSppg(currentProfil)) {
+                document.getElementById('subtitleLaporan').textContent =
+                    `SPPG Aktif: ${getMyIdSppg(currentProfil)} • Pilih jenis laporan dan rentang tanggal untuk pratinjau, Excel, & cetak PDF.`;
+            }
+
+            if (currentProfil.role === 'superuser') {
+                const { data } = await _supabase.rpc('list_semua_user');
+                const count = (data || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+
+            await loadPilihanSppg(currentProfil);
+            await muatPreviewLaporan();
+        }
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

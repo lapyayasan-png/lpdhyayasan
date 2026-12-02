@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        input:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 3px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4 md:p-6">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 min-h-[560px]">
+        <div class="relative lg:col-span-7 flex flex-col justify-between p-8 md:p-12 text-white overflow-hidden min-h-[300px]">
+            <img src="Service-Management-scaled.jpg" alt="LPDH Yayasan" class="absolute inset-0 w-full h-full object-cover object-center">
+            <div class="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-900/80 to-blue-950/85"></div>
+            <div class="relative z-10 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-600/90 backdrop-blur-sm flex items-center justify-center shadow-md border border-blue-400/30">
+                    <i class="fa-solid fa-building-shield text-lg text-white"></i>
+                </div>
+                <span class="font-bold text-lg tracking-wide text-white">LPDH YAYASAN</span>
+            </div>
+            <div class="relative z-10 my-auto py-8">
+                <span class="inline-block px-3 py-1 mb-4 text-xs font-semibold tracking-wider uppercase rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">Portal Internal & Audit</span>
+                <h2 class="text-2xl md:text-3xl font-extrabold leading-tight tracking-tight text-white">SYSTEM LAPORAN PENGGUNAAN DANA HARIAN YAYASAN</h2>
+                <div class="w-16 h-1 bg-[#49c5b6] rounded-full my-5"></div>
+                <p class="text-sm md:text-base text-slate-200 leading-relaxed max-w-lg">Digunakan untuk syncronisasi dan audit internal atas pengelolaan kegiatan dan keuangan SPPG</p>
+            </div>
+            <div class="relative z-10 text-xs text-slate-400 flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved text-[#49c5b6]"></i>
+                <span>Terintegrasi & Terenkripsi • Manajemen SPPG</span>
+            </div>
+        </div>
+        <div class="lg:col-span-5 flex flex-col justify-center p-8 md:p-10 bg-white">
+            <div class="mb-7">
+                <h1 class="text-2xl font-bold text-slate-800">Selamat Datang</h1>
+                <p class="text-sm text-slate-500 mt-1">Silakan masuk menggunakan akun resmi Anda</p>
+            </div>
+            <form id="loginForm" class="space-y-5">
+                <div>
+                    <label for="email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Email</label>
+                    <div class="relative">
+                        <i class="fa-regular fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="email" id="email" required placeholder="nama@yayasan.org" class="w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-700 transition">
+                    </div>
+                </div>
+                <div>
+                    <label for="password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Password</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="password" id="password" required placeholder="••••••••" class="w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-700 transition">
+                        <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm"><i id="eyeIcon" class="fa-regular fa-eye"></i></button>
+                    </div>
+                </div>
+                <button type="submit" id="btnSubmit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition duration-200 text-sm shadow-sm flex items-center justify-center gap-2"><span>Masuk ke Sistem</span><i class="fa-solid fa-arrow-right text-xs"></i></button>
+            </form>
+            <p id="errorMsg" class="text-xs mt-4 text-center font-medium min-h-[18px]"></p>
+            <p class="text-center text-xs text-slate-500 mt-4">Belum punya akun? <a href="register.html" class="text-blue-600 font-semibold hover:underline">Daftar Akun Baru</a><br><span class="text-slate-400">Minta kode IDSPPG ke Haaziq / KA SPPG</span></p>
+            <div class="mt-8 pt-5 border-t border-slate-100 text-center text-xs text-slate-400">&copy; 2026 LPDH Yayasan. Hak Cipta Dilindungi.</div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabaseClient.js"></script>
+    <script>
+        const SESSION_TIMEOUT_SECONDS = 90;
+        let isLoggingOutFromBack = false;
+
+        function generateSessionToken() {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return window.crypto.randomUUID();
+            }
+            return 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 12);
+        }
+
+        function setAuthError(msg, colorClass = "text-red-500") {
+            const el = document.getElementById('errorMsg');
+            el.className = `text-xs mt-4 text-center font-medium ${colorClass}`;
+            el.textContent = msg;
+        }
+
+        function resetSubmitButton() {
+            const btnSubmit = document.getElementById('btnSubmit');
+            btnSubmit.disabled = false;
+            btnSubmit.classList.remove('opacity-75', 'cursor-not-allowed');
+        }
+
+        async function paksaLogoutSesi() {
+            isLoggingOutFromBack = true;
+            sessionStorage.removeItem('lpdh_auth');
+            if (typeof _supabase !== 'undefined') {
+                try {
+                    await _supabase.auth.signOut({ scope: 'local' });
+                } catch (e) {
+                    try {
+                        await _supabase.auth.signOut();
+                    } catch (_) {}
+                }
+            }
+            resetSubmitButton();
+        }
+
+        // Tangkap saat user kembali ke halaman login lewat tombol Back (termasuk bfcache) atau navigasi histori
+        window.addEventListener('pageshow', async (event) => {
+            const navEntries = performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
+            const isBackForward = event.persisted || (navEntries.length > 0 && navEntries[0].type === 'back_forward');
+
+            if (isBackForward) {
+                await paksaLogoutSesi();
+                setAuthError("Sesi berakhir karena navigasi browser. Silakan login kembali.", "text-amber-600");
+            }
+        });
+
+        window.addEventListener('popstate', async () => {
+            await paksaLogoutSesi();
+            setAuthError("Sesi berakhir karena navigasi browser. Silakan login kembali.", "text-amber-600");
+        });
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const navEntries = performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
+            const isBackForward = navEntries.length > 0 && navEntries[0].type === 'back_forward';
+
+            if (isBackForward) {
+                await paksaLogoutSesi();
+                setAuthError("Sesi berakhir karena navigasi browser. Silakan login kembali.", "text-amber-600");
+                return;
+            }
+
+            if (typeof _supabase !== 'undefined' && !isLoggingOutFromBack) {
+                const { data: { session } } = await _supabase.auth.getSession();
+                if (session) {
+                    await cekProfilDanLempar(session.user.id);
+                }
+            }
+        });
+
+        function togglePassword() {
+            const passInput = document.getElementById('password');
+            const eyeIcon = document.getElementById('eyeIcon');
+            if (passInput.type === 'password') { passInput.type = 'text'; eyeIcon.classList.remove('fa-eye'); eyeIcon.classList.add('fa-eye-slash'); }
+            else { passInput.type = 'password'; eyeIcon.classList.remove('fa-eye-slash'); eyeIcon.classList.add('fa-eye'); }
+        }
+
+        async function cekProfilDanLempar(userId) {
+            const { data: rpcRows, error: rpcErr } = await _supabase.rpc('get_my_profile');
+            const profil = (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0) ? rpcRows[0] : null;
+
+            if (!profil) {
+                sessionStorage.removeItem('lpdh_auth');
+                await _supabase.auth.signOut();
+                setAuthError(
+                    rpcErr
+                        ? `Gagal memuat profil (${rpcErr.message}).`
+                        : "Profil pengguna tidak ditemukan."
+                );
+                return false;
+            }
+
+            if (profil.status === 'menunggu') {
+                sessionStorage.removeItem('lpdh_auth');
+                await _supabase.auth.signOut();
+                setAuthError("Akun masih menunggu persetujuan Haaziq. Hubungi Haaziq.", "text-amber-600");
+                return false;
+            }
+
+            if (profil.status === 'ditolak') {
+                sessionStorage.removeItem('lpdh_auth');
+                await _supabase.auth.signOut();
+                setAuthError("Akun ditolak. Hubungi Haaziq.");
+                return false;
+            }
+
+            let existingToken = null;
+            try {
+                const cached = JSON.parse(sessionStorage.getItem('lpdh_auth') || '{}');
+                existingToken = cached.sessionToken || null;
+            } catch (e) {
+                existingToken = null;
+            }
+
+            const sessionToken = existingToken || generateSessionToken();
+            const { data: claimRes, error: claimErr } = await _supabase.rpc('claim_single_session', {
+                p_token: sessionToken,
+                p_timeout_seconds: SESSION_TIMEOUT_SECONDS
+            });
+
+            if (claimErr || !claimRes || claimRes.ok !== true) {
+                sessionStorage.removeItem('lpdh_auth');
+                await _supabase.auth.signOut();
+                if (claimRes && claimRes.reason === 'already_active') {
+                    setAuthError("Akun ini sedang aktif login di perangkat/browser lain. Silakan logout dari sesi tersebut terlebih dahulu. Jika anda baru saja log out, silahkan coba 2 menit kemudian");
+                } else {
+                    setAuthError("Gagal memverifikasi sesi login aktif.");
+                }
+                return false;
+            }
+
+            sessionStorage.setItem('lpdh_auth', JSON.stringify({ profil, sessionToken }));
+            window.location.replace('html/dashboard.html');
+            return true;
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            isLoggingOutFromBack = false;
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const btnSubmit = document.getElementById('btnSubmit');
+
+            setAuthError("Memproses autentikasi...", "text-blue-600");
+            btnSubmit.disabled = true;
+            btnSubmit.classList.add('opacity-75', 'cursor-not-allowed');
+
+            try {
+                const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
+                if (error) {
+                    setAuthError(error.message);
+                    resetSubmitButton();
+                } else {
+                    setAuthError("Login berhasil! Mengecek sesi & hak akses...", "text-emerald-600");
+                    const ok = await cekProfilDanLempar(data.user.id);
+                    if (!ok) resetSubmitButton();
+                }
+            } catch (err) {
+                setAuthError("Terjadi kesalahan koneksi ke server.");
+                resetSubmitButton();
+            }
+        });
+    </script>
+</body>
+</html>

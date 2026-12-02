@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - LPDH Yayasan</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+body{ background:#f7f8fa; font-family:Inter,system-ui,sans-serif; }
+.card{ background:#fff; border-radius:12px; padding:14px; box-shadow:0 2px 10px rgba(0,0,0,.05); border:1px solid #eef0f3; }
+.card h3{ font-size:11px; font-weight:700; color:#6b7280; letter-spacing:.4px; text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; }
+.big{ font-size:20px; font-weight:800; color:#1f2937; line-height:1.1; }
+.muted{ font-size:11px; color:#9ca3af; }
+.donut{ width:64px; height:64px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.donut-in{ width:42px; height:42px; background:#fff; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 0 0 1px #eef0f3; }
+.bar{ height:7px; background:#eef0f3; border-radius:99px; overflow:hidden; } .bar>div{ height:100%; border-radius:99px; }
+.legend{ display:flex; align-items:center; gap:5px; font-size:11px; color:#4b5563; } .dot{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+input[type=date]{ border:1px solid #e5e7eb; border-radius:8px; padding:6px 8px; font-size:12px; background:#fff; }
+.mini-bar-chart{ display:flex; align-items:flex-end; gap:6px; height:52px; } .mini-bar-chart div{ flex:1; border-radius:6px 6px 0 0; }
+</style>
+</head>
+<body class="flex h-screen overflow-hidden">
+<aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col flex-shrink-0"></aside>
+
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
+<header class="h-14 bg-white border-b flex items-center justify-between px-5">
+<div class="flex items-center gap-3"><button onclick="toggleSidebar()" class="text-slate-500"><i class="fa-solid fa-bars"></i></button><div class="font-bold text-slate-800 text-sm">Dashboard</div></div>
+<div class="flex items-center gap-2"><div class="text-right"><span id="userName" class="block font-semibold text-xs">Memuat...</span><span id="userRoleLabel" class="block text-[11px] text-slate-400"></span></div><div id="userAvatar" class="w-8 h-8 rounded-full bg-teal-500 text-white flex items-center justify-center font-bold text-sm">U</div><button id="btnLogout" class="text-slate-400 text-sm"><i class="fa-solid fa-right-from-bracket"></i></button></div>
+</header>
+
+<main class="flex-1 overflow-y-auto p-4">
+<!-- HEADER SPPG + FILTER - COMPACT -->
+<div class="flex flex-wrap justify-between gap-3 mb-3">
+<div><h1 id="judulSppg" class="text-lg font-extrabold text-slate-800">Memuat SPPG...</h1><p class="text-xs text-slate-500"><span id="idSppgTop" class="text-teal-600 font-semibold">ID SPPG: -</span> • <span id="alamatSppg">-</span></p></div>
+<div class="flex items-end gap-2 bg-white rounded-xl p-2 shadow-sm border border-slate-100"><div><label class="block text-[10px] font-semibold text-slate-400">Tanggal Awal</label><input id="filterTglAwal" type="date"></div><div><label class="block text-[10px] font-semibold text-slate-400">Tanggal Akhir</label><input id="filterTglAkhir" type="date"></div><button onclick="terapkanFilter()" class="px-3 py-1.5 bg-[#2EC4B6] text-white rounded-lg text-xs font-semibold">Tampilkan</button><button onclick="resetFilter()" class="px-2 py-1.5 bg-slate-100 rounded-lg text-xs">Hari Ini</button><span id="chipPeriode" class="px-2 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">Hari Ini</span></div>
+</div>
+
+<!-- GRID 4 KOLOM - SEMUA PANEL KECIL -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+
+<!-- 1. PETUGAS -->
+<div class="card">
+<h3>Petugas <span class="text-teal-600 normal-case tracking-normal" id="petugasTotal">0</span></h3>
+<div class="flex items-center gap-3 mt-2">
+<div id="donutPetugas" class="donut" style="background:conic-gradient(#2EC4B6 0%, #2EC4B6 70%, #E5E7EB 70%)"><div class="donut-in"><b id="petugasPersen" class="text-[13px] font-extrabold">0%</b></div></div>
+<div class="flex-1 space-y-1"><div class="legend"><span class="dot" style="background:#2EC4B6"></span>Aktif <b class="ml-auto" id="petugasAktif">0</b></div><div class="legend"><span class="dot" style="background:#E5E7EB"></span>Tidak Aktif <b class="ml-auto" id="petugasTidakAktif">0</b></div></div>
+</div>
+</div>
+
+<!-- 2. RELAWAN -->
+<div class="card">
+<h3>Relawan <span class="text-teal-600 normal-case tracking-normal" id="relawanTotal">0</span></h3>
+<div class="flex items-center gap-3 mt-2">
+<div id="donutRelawan" class="donut" style="background:conic-gradient(#66BB6A 0%, #66BB6A 70%, #E5E7EB 70%)"><div class="donut-in"><b id="relawanPersen" class="text-[13px] font-extrabold">0%</b></div></div>
+<div class="flex-1 space-y-1"><div class="legend"><span class="dot" style="background:#66BB6A"></span>Aktif <b class="ml-auto" id="relawanAktif">0</b></div><div class="legend"><span class="dot" style="background:#E5E7EB"></span>Tidak Aktif <b class="ml-auto" id="relawanTidakAktif">0</b></div></div>
+</div>
+</div>
+
+<!-- 3. SUPLIER & BARANG -->
+<div class="card">
+<h3>Suplier & Barang</h3>
+<p class="big mt-1"><span id="suplierTotal">0</span> <span class="text-[11px] font-medium text-slate-400">suplier</span> • <span id="barangTotal">0</span> <span class="text-[11px] font-medium text-slate-400">barang</span></p>
+<div class="space-y-1.5 mt-2"><div class="flex justify-between text-[11px]"><span>Bahan Baku</span><b id="barangBahanBaku">0</b></div><div class="bar"><div id="barBahanBaku" style="background:#2EC4B6; width:0%"></div></div><div class="flex justify-between text-[11px]"><span>Operasional</span><b id="barangOperasional">0</b></div><div class="bar"><div id="barOperasional" style="background:#F2A93B; width:0%"></div></div></div>
+</div>
+
+<!-- 4. MAKER MINI -->
+<div class="card">
+<h3>Maker <span class="text-teal-600 normal-case tracking-normal">Total <b id="makerTotal">0</b></span></h3>
+<div class="flex items-center gap-3 mt-2">
+<div id="donutMaker" class="donut" style="background:conic-gradient(#F2A93B 0%, #F2A93B 50%, #E5E7EB 50%)"><div class="donut-in"><b id="makerPersen" class="text-[13px] font-extrabold">0%</b></div></div>
+<div class="flex-1 space-y-1 text-[11px]"><div class="flex justify-between"><span>DiUsulkan</span><b><span id="usulSudah">0</span>/<span id="usulBelum">0</span></b></div><div class="flex justify-between"><span>Maker</span><b><span id="makerSudah">0</span>/<span id="makerBelum">0</span></b></div><div class="flex justify-between"><span>Approve</span><b><span id="approveSudah">0</span>/<span id="approveBelum">0</span></b></div></div>
+</div>
+<div class="space-y-1 mt-2 text-[10px]"><div class="flex justify-between"><span>DiUsulkan <b id="usulPersen">0%</b></span></div><div class="bar"><div id="barUsul" style="background:#5C9CE6; width:0%"></div></div><div class="flex justify-between"><span>Maker <b id="makerPersen2">0%</b></span></div><div class="bar"><div id="barMaker" style="background:#2EC4B6; width:0%"></div></div><div class="flex justify-between"><span>Approve <b id="approvePersen">0%</b></span></div><div class="bar"><div id="barApprove" style="background:#F2A93B; width:0%"></div></div></div>
+</div>
+
+<!-- 5. KPM TERDAFTAR -->
+<div class="card">
+<h3>KPM Terdaftar <span class="text-teal-600 normal-case tracking-normal">master_kpm</span></h3>
+<p class="big mt-1" id="kpmDaftarHargaTotal">Rp 0</p><p class="muted">dari totalhargapaket</p>
+<div class="grid grid-cols-3 gap-2 mt-2 text-center"><div class="bg-slate-50 rounded-lg py-1.5"><p class="text-[10px] text-slate-400">Kecil</p><b id="kpmDaftarKecil" class="text-sm">0</b></div><div class="bg-slate-50 rounded-lg py-1.5"><p class="text-[10px] text-slate-400">Besar</p><b id="kpmDaftarBesar" class="text-sm">0</b></div><div class="bg-teal-50 rounded-lg py-1.5"><p class="text-[10px] text-teal-600">Total</p><b id="kpmDaftarTotal" class="text-sm">0</b></div></div>
+<div class="flex justify-between text-[10px] text-slate-400 mt-2"><span>Hrg Kecil: <b id="kpmDaftarHargaKecil" class="text-slate-600">Rp 0</b></span><span>Hrg Besar: <b id="kpmDaftarHargaBesar" class="text-slate-600">Rp 0</b></span></div>
+</div>
+
+<!-- 6. KPM UPDATE -->
+<div class="card">
+<h3>KPM Update <span class="text-teal-600 normal-case tracking-normal" id="kpmUpdateLabel">Hari Ini</span></h3>
+<p class="big mt-1" id="kpmUpdateHargaTotal">Rp 0</p><p class="muted">dari totalhargapaket • data_pm_on_going</p>
+<div class="grid grid-cols-3 gap-2 mt-2 text-center"><div class="bg-slate-50 rounded-lg py-1.5"><p class="text-[10px] text-slate-400">Kecil</p><b id="kpmUpdateKecil" class="text-sm">0</b></div><div class="bg-slate-50 rounded-lg py-1.5"><p class="text-[10px] text-slate-400">Besar</p><b id="kpmUpdateBesar" class="text-sm">0</b></div><div class="bg-teal-50 rounded-lg py-1.5"><p class="text-[10px] text-teal-600">Total</p><b id="kpmUpdateTotal" class="text-sm">0</b></div></div>
+<div class="flex justify-between text-[10px] text-slate-400 mt-2"><span>Hrg Kecil: <b id="kpmUpdateHargaKecil" class="text-slate-600">Rp 0</b></span><span>Hrg Besar: <b id="kpmUpdateHargaBesar" class="text-slate-600">Rp 0</b></span></div>
+</div>
+
+<!-- 7. TOP BARANG PO -->
+<div class="card">
+<h3>Top Barang PO <span class="text-teal-600 normal-case tracking-normal">Top 4</span></h3>
+<div id="topBarangPO" class="space-y-2 mt-2"></div>
+</div>
+
+<!-- 8. GRAFIK GABUNGAN RAB -->
+<div class="card">
+<h3>Grafik RAB <span class="text-teal-600 normal-case tracking-normal">Draft vs Final</span></h3>
+<div class="mini-bar-chart mt-2" id="grafikRABGabungan"></div>
+<div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>Bahan Baku</span><span>Operasional</span><span>Insentif</span></div>
+<p class="text-[11px] mt-2">Total Final: <b id="rabTotalFinal" class="text-emerald-600">Rp 0</b> • Total Draft: <b id="rabTotalDraft" class="text-amber-600">Rp 0</b></p>
+</div>
+
+</div>
+
+<!-- BARIS RAB: 3 KARTU + 1 GRAFIK DETAIL - TETEP 4 KOLOM -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+
+<!-- RAB BAHAN BAKU -->
+<div class="card">
+<h3>RAB Bahan Baku <span class="text-teal-600 normal-case tracking-normal">rab_bahan_baku</span></h3>
+<p class="big mt-1" id="rabBakuFinal">Rp 0</p><p class="muted">Final • Draft: <b id="rabBakuDraft" class="text-slate-600">Rp 0</b></p>
+<div class="flex items-center gap-3 mt-2">
+<div id="donutBaku" class="donut" style="background:conic-gradient(#2EC4B6 0%, #2EC4B6 70%, #E5E7EB 70%)"><div class="donut-in"><b id="rabBakuPersen" class="text-[12px] font-extrabold">0%</b></div></div>
+<div class="flex-1 space-y-1"><div class="legend"><span class="dot" style="background:#2EC4B6"></span>Final <b class="ml-auto" id="rabBakuCountFinal">0</b></div><div class="legend"><span class="dot" style="background:#E5E7EB"></span>Draft <b class="ml-auto" id="rabBakuCountDraft">0</b></div></div>
+</div>
+<div class="bar mt-2"><div id="barBaku" style="background:#2EC4B6; width:0%"></div></div>
+</div>
+
+<!-- RAB OPERASIONAL -->
+<div class="card">
+<h3>RAB Operasional <span class="text-teal-600 normal-case tracking-normal">rab_operasional</span></h3>
+<p class="big mt-1" id="rabOpFinal">Rp 0</p><p class="muted">Final • Draft: <b id="rabOpDraft" class="text-slate-600">Rp 0</b></p>
+<div class="flex items-center gap-3 mt-2">
+<div id="donutOp" class="donut" style="background:conic-gradient(#5C9CE6 0%, #5C9CE6 70%, #E5E7EB 70%)"><div class="donut-in"><b id="rabOpPersen" class="text-[12px] font-extrabold">0%</b></div></div>
+<div class="flex-1 space-y-1"><div class="legend"><span class="dot" style="background:#5C9CE6"></span>Final <b class="ml-auto" id="rabOpCountFinal">0</b></div><div class="legend"><span class="dot" style="background:#E5E7EB"></span>Draft <b class="ml-auto" id="rabOpCountDraft">0</b></div></div>
+</div>
+<div class="bar mt-2"><div id="barOp" style="background:#5C9CE6; width:0%"></div></div>
+</div>
+
+<!-- RAB INSENTIF SPPG -->
+<div class="card">
+<h3>RAB Insentif SPPG <span class="text-teal-600 normal-case tracking-normal">rab_insentif</span></h3>
+<p class="big mt-1" id="rabInsFinal">Rp 0</p><p class="muted">Final • Draft: <b id="rabInsDraft" class="text-slate-600">Rp 0</b></p>
+<div class="flex items-center gap-3 mt-2">
+<div id="donutIns" class="donut" style="background:conic-gradient(#F2A93B 0%, #F2A93B 70%, #E5E7EB 70%)"><div class="donut-in"><b id="rabInsPersen" class="text-[12px] font-extrabold">0%</b></div></div>
+<div class="flex-1 space-y-1"><div class="legend"><span class="dot" style="background:#F2A93B"></span>Final <b class="ml-auto" id="rabInsCountFinal">0</b></div><div class="legend"><span class="dot" style="background:#E5E7EB"></span>Draft <b class="ml-auto" id="rabInsCountDraft">0</b></div></div>
+</div>
+<div class="bar mt-2"><div id="barIns" style="background:#F2A93B; width:0%"></div></div>
+</div>
+
+<!-- RAB - GRAFIK PERBANDINGAN -->
+<div class="card">
+<h3>Perbandingan RAB <span class="text-teal-600 normal-case tracking-normal">Final</span></h3>
+<div class="space-y-2 mt-2 text-[11px]">
+<div><div class="flex justify-between"><span>Bahan Baku</span><b id="rabBakuFinal2">Rp 0</b></div><div class="bar mt-1"><div id="barBaku2" style="background:#2EC4B6; width:0%"></div></div></div>
+<div><div class="flex justify-between"><span>Operasional</span><b id="rabOpFinal2">Rp 0</b></div><div class="bar mt-1"><div id="barOp2" style="background:#5C9CE6; width:0%"></div></div></div>
+<div><div class="flex justify-between"><span>Insentif SPPG</span><b id="rabInsFinal2">Rp 0</b></div><div class="bar mt-1"><div id="barIns2" style="background:#F2A93B; width:0%"></div></div></div>
+</div>
+<p class="muted mt-2">Semua ngikut filter tanggal atas.</p>
+</div>
+
+</div>
+
+<div class="card mt-3"><h3>Menu Cepat</h3><div id="quickMenu" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 mt-2"></div></div>
+
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabaseClient.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+let PROFIL=null, TGL_AWAL=null, TGL_AKHIR=null;
+function rupiah(n){ return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n||0); }
+function todayID(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function num(v){ return Number(v||0)||0; }
+function gabungAlamat(s){ const p=[s.alamat||'', s.rt?('RT '+(s.rt||'').toString().replace(/^RT\s*/i,'')):'', s.rw?('RW '+(s.rw||'').toString().replace(/^RW\s*/i,'')):'', s.desa||'', s.kecamatan||'', s.kabupaten||'', s.propinsi||s.provinsi||'']; return p.filter(x=>String(x).trim()!=='').join(', '); }
+function dalamPeriode(tgl){ if(!tgl) return true; if(TGL_AWAL && tgl<TGL_AWAL) return false; if(TGL_AKHIR && tgl>TGL_AKHIR) return false; return true; }
+function sumKPM(list){ let k={kecil:0,besar:0,total:0,hk:0,hb:0,ht:0}; list.forEach(x=>{ k.kecil+=num(x.jumlahpaketkecil); k.besar+=num(x.jumlahpaketbesar); k.total+=num(x.jumlahpaket); k.hk+=num(x.jumlahhargapaketkecil); k.hb+=num(x.jumlahhargapaketbesar); k.ht+= (x.totalhargapaket!=null && x.totalhargapaket!=='' ? num(x.totalhargapaket) : num(x.jumlahhargapaket)); }); return k; }
+function isiKPM(prefix, k){
+  document.getElementById(prefix+'Kecil').textContent=k.kecil.toLocaleString('id-ID');
+  document.getElementById(prefix+'Besar').textContent=k.besar.toLocaleString('id-ID');
+  document.getElementById(prefix+'Total').textContent=k.total.toLocaleString('id-ID');
+  document.getElementById(prefix+'HargaKecil').textContent=rupiah(k.hk);
+  document.getElementById(prefix+'HargaBesar').textContent=rupiah(k.hb);
+  document.getElementById(prefix+'HargaTotal').textContent=rupiah(k.ht);
+}
+function setDonut(id, persen, warna){ document.getElementById(id).style.background=`conic-gradient(${warna} 0%, ${warna} ${persen}%, #E5E7EB ${persen}%)`; }
+function isFinal(row){
+  const vals=[row.status, row.statusrab, row.status_rab, row.statusrabbahanbaku, row.keterangan].map(v=>String(v||'').toLowerCase());
+  if(vals.some(v=>['final','disetujui','approve','approved','selesai','lunas'].includes(v))) return true;
+  if(vals.some(v=>['draft','diajukan','menunggu','belum','pengajuan'].includes(v))) return false;
+  // Kalo nggak ada status, cek ada jumlah final / tanggal final
+  if(row.totalfinal!=null || row.jumlahfinal!=null) return true;
+  return false;
+}
+function ambilNilaiRAB(row){
+  // Coba semua kemungkinan nama kolom nilai
+  return num(row.jumlah||row.total||row.totalharga||row.totalhargapaket||row.nominal||row.nilai||row.harga||row.subtotal||0);
+}
+async function loadRAB(profil){
+  const configs=[
+    {table:'rab_bahan_baku', rpc:'list_rab_bahan_baku', prefix:'rabBaku', warna:'#2EC4B6'},
+    {table:'rab_operasional', rpc:'list_rab_operasional', prefix:'rabOp', warna:'#5C9CE6'},
+    {table:'rab_insentif_sppg', rpc:'list_rab_insentif_sppg', prefix:'rabIns', warna:'#F2A93B'},
+  ];
+  let totals={final:0, draft:0, items:[]};
+  for(const cfg of configs){
+    let list=[];
+    try{
+      const {data:rpcData, error:rpcErr}=await _supabase.rpc(cfg.rpc);
+      if(!rpcErr && rpcData) list=rpcData;
+      else { let q=_supabase.from(cfg.table).select('*'); if(harusFilterSppg(profil)) q=q.eq('idsppg', getMyIdSppg(profil)); const {data:tb}=await q; list=tb||[]; }
+    }catch(e){ list=[]; }
+    // Filter SPPG kalo dari RPC
+    list=filterListSppg(profil, list);
+    // Filter tanggal
+    const filtered=list.filter(x=>{
+      const t=(x.tanggal||x.created_at||x.tanggalrab||'').toString().slice(0,10);
+      if(!t) return true; return dalamPeriode(t);
+    });
+    let sumFinal=0, sumDraft=0, cntFinal=0, cntDraft=0;
+    filtered.forEach(r=>{
+      const v=ambilNilaiRAB(r);
+      if(isFinal(r)){ sumFinal+=v; cntFinal++; } else { sumDraft+=v; cntDraft++; }
+    });
+    const total=sumFinal+sumDraft; const persen=total?Math.round(sumFinal/total*100):0;
+    document.getElementById(cfg.prefix+'Final').textContent=rupiah(sumFinal);
+    document.getElementById(cfg.prefix+'Draft').textContent=rupiah(sumDraft);
+    document.getElementById(cfg.prefix+'CountFinal').textContent=cntFinal;
+    document.getElementById(cfg.prefix+'CountDraft').textContent=cntDraft;
+    document.getElementById(cfg.prefix+'Persen').textContent=persen+'%';
+    document.getElementById('bar'+cfg.prefix.slice(3)).style.width=persen+'%';
+    // Donut id: donutBaku / donutOp / donutIns
+    const donutId = cfg.prefix==='rabBaku' ? 'donutBaku' : cfg.prefix==='rabOp' ? 'donutOp' : 'donutIns';
+    setDonut(donutId, persen, cfg.warna);
+    // Buat perbandingan
+    document.getElementById(cfg.prefix+'Final2').textContent=rupiah(sumFinal);
+    totals.final+=sumFinal; totals.draft+=sumDraft; totals.items.push({label:cfg.prefix, final:sumFinal, draft:sumDraft, warna:cfg.warna});
+  }
+  // Grafik gabungan + perbandingan bar
+  const maxFinal=Math.max(...totals.items.map(i=>i.final),1);
+  totals.items.forEach((it, idx)=>{
+    const barId = idx===0 ? 'barBaku2' : idx===1 ? 'barOp2' : 'barIns2';
+    document.getElementById(barId).style.width=Math.round(it.final/maxFinal*100)+'%';
+  });
+  document.getElementById('rabTotalFinal').textContent=rupiah(totals.final);
+  document.getElementById('rabTotalDraft').textContent=rupiah(totals.draft);
+  // Mini bar chart 3 kolom: Draft vs Final per jenis
+  const maxAll=Math.max(...totals.items.flatMap(i=>[i.final,i.draft]),1);
+  document.getElementById('grafikRABGabungan').innerHTML = totals.items.map(it=>`
+    <div class="flex gap-1 items-end flex-1 justify-center"><div style="height:${Math.max(6,Math.round(it.draft/maxAll*100))}%; background:#E5E7EB; width:14px"></div><div style="height:${Math.max(6,Math.round(it.final/maxAll*100))}%; background:${it.warna}; width:14px"></div></div>
+  `).join('');
+}
+async function checkAuthAndLoad(){
+  const auth=await initSidebar('dashboard'); if(!auth) return;
+  PROFIL=auth.profil; const profil=auth.profil;
+  const n=profil.nama||profil.email||'User';
+  document.getElementById('userName').textContent=n;
+  document.getElementById('userAvatar').textContent=n.charAt(0).toUpperCase();
+  document.getElementById('userRoleLabel').textContent=labelRole(profil.role);
+  if(profil.idsppg){ const c=document.getElementById('chipSppg'); if(c){ c.textContent='SPPG: '+profil.idsppg; c.classList.remove('hidden'); } }
+  TGL_AWAL=todayID(); TGL_AKHIR=todayID();
+  document.getElementById('filterTglAwal').value=TGL_AWAL; document.getElementById('filterTglAkhir').value=TGL_AKHIR;
+  if(profil.role==='superuser'){ const {data}=await _supabase.rpc('list_semua_user'); const c=(data||[]).filter(u=>u.status==='menunggu').length; const b=document.getElementById('badgeApprove'); if(b&&c>0){ b.textContent=c; b.classList.remove('hidden'); } }
+  renderQuickMenu(profil.role);
+  await loadHeaderSppg(profil); await loadSemua(profil);
+}
+function terapkanFilter(){ TGL_AWAL=document.getElementById('filterTglAwal').value||null; TGL_AKHIR=document.getElementById('filterTglAkhir').value||null; document.getElementById('chipPeriode').textContent=(TGL_AWAL&&TGL_AKHIR)?`${TGL_AWAL} s/d ${TGL_AKHIR}`:'Semua'; document.getElementById('kpmUpdateLabel').textContent=(TGL_AWAL&&TGL_AKHIR)?`${TGL_AWAL} s/d ${TGL_AKHIR}`:'Semua'; loadSemua(PROFIL); }
+function resetFilter(){ TGL_AWAL=todayID(); TGL_AKHIR=todayID(); document.getElementById('filterTglAwal').value=TGL_AWAL; document.getElementById('filterTglAkhir').value=TGL_AKHIR; document.getElementById('chipPeriode').textContent='Hari Ini'; document.getElementById('kpmUpdateLabel').textContent='Hari Ini'; loadSemua(PROFIL); }
+async function loadHeaderSppg(profil){
+  const {data}=await _supabase.rpc('list_master_sppg'); let list=filterListSppg(profil, data||[]);
+  if(!list.length){ document.getElementById('judulSppg').textContent='SPPG tidak ditemukan'; return; }
+  if(harusFilterSppg(profil)){ const s=list[0]; document.getElementById('judulSppg').textContent=s.namasppg||'-'; document.getElementById('idSppgTop').textContent='ID SPPG: '+(s.idsppg||'-'); document.getElementById('alamatSppg').textContent=gabungAlamat(s)+(s.email?(' • Email: '+s.email):''); }
+  else { document.getElementById('judulSppg').textContent=`Semua SPPG (${list.length} SPPG)`; document.getElementById('idSppgTop').textContent='ID SPPG: Semua'; document.getElementById('alamatSppg').textContent='Menampilkan gabungan semua SPPG.'; }
+}
+async function loadSemua(profil){
+  if(!profil) return;
+  try{ const {data}=await _supabase.rpc('list_master_petugas'); const list=filterListSppg(profil,data||[]); const aktif=list.filter(x=>String(x.status||'').toLowerCase().includes('aktif')&&!String(x.status||'').toLowerCase().includes('tidak')).length; const p=list.length?Math.round(aktif/list.length*100):0; document.getElementById('petugasTotal').textContent=list.length+' petugas'; document.getElementById('petugasAktif').textContent=aktif; document.getElementById('petugasTidakAktif').textContent=list.length-aktif; document.getElementById('petugasPersen').textContent=p+'%'; setDonut('donutPetugas',p,'#2EC4B6'); }catch(e){}
+  try{ const {data}=await _supabase.rpc('list_master_kpm'); const list=filterListSppg(profil,data||[]); isiKPM('kpmDaftar', sumKPM(list)); window._KPM_ALL=list; }catch(e){}
+  try{
+    let list=window._KPM_ALL||[];
+    let q=_supabase.from('data_pm_on_going').select('*'); if(harusFilterSppg(profil)) q=q.eq('idsppg', getMyIdSppg(profil));
+    const {data:pm, error}=await q;
+    if(!error && pm && pm.length){ isiKPM('kpmUpdate', sumKPM(pm.filter(x=>dalamPeriode((x.tanggal||x.created_at||'').toString().slice(0,10))))); }
+    else { const filtered=list.filter(x=>dalamPeriode((x.tanggal||x.created_at||'').toString().slice(0,10))); const pakai=(list.some(x=>(x.tanggal||x.created_at)))?filtered:list; isiKPM('kpmUpdate', sumKPM(pakai)); }
+  }catch(e){}
+  try{ const {data}=await _supabase.rpc('list_master_relawan'); const list=filterListSppg(profil,data||[]); const aktif=list.filter(x=>String(x.status||'').toLowerCase().includes('aktif')&&!String(x.status||'').toLowerCase().includes('tidak')).length; const p=list.length?Math.round(aktif/list.length*100):0; document.getElementById('relawanTotal').textContent=list.length+' relawan'; document.getElementById('relawanAktif').textContent=aktif; document.getElementById('relawanTidakAktif').textContent=list.length-aktif; document.getElementById('relawanPersen').textContent=p+'%'; setDonut('donutRelawan',p,'#66BB6A'); }catch(e){}
+  try{ const {data}=await _supabase.rpc('list_master_suplier'); document.getElementById('suplierTotal').textContent=(filterListSppg(profil,data||[])).length.toLocaleString('id-ID'); }catch(e){}
+  try{ const {data}=await _supabase.rpc('list_master_barang'); const list=filterListSppg(profil,data||[]); const bb=list.filter(x=>String(x.jenisbarang||'').toLowerCase().includes('bahan')).length; const op=list.filter(x=>String(x.jenisbarang||'').toLowerCase().includes('operasional')).length; const t=list.length||1; document.getElementById('barangTotal').textContent=list.length.toLocaleString('id-ID'); document.getElementById('barangBahanBaku').textContent=bb; document.getElementById('barangOperasional').textContent=op; document.getElementById('barBahanBaku').style.width=Math.round(bb/t*100)+'%'; document.getElementById('barOperasional').style.width=Math.round(op/t*100)+'%'; }catch(e){}
+  try{
+    let list=[]; const {data:rpcData, error:rpcErr}=await _supabase.rpc('list_maker');
+    if(!rpcErr && rpcData) list=rpcData; else { let q2=_supabase.from('maker').select('*'); if(harusFilterSppg(profil)) q2=q2.eq('idsppg', getMyIdSppg(profil)); const {data:tb}=await q2; list=tb||[]; }
+    const listF=list.filter(x=>{ const t=(x.tanggal||x.created_at||x.tanggalusulan||'').toString().slice(0,10); if(!t) return true; return dalamPeriode(t); });
+    const total=listF.length;
+    const isSudah=(row, keys)=>{ for(const k of keys){ const v=row[k]; if(v==null) continue; const s=String(v).toLowerCase().trim(); if(s===''||s==='null') continue; if(['1','true','ya','sudah','disusulkan','dimaker','diapprove','disetujui','approve','approved','selesai','done'].includes(s)) return true; if(['0','false','tidak','belum','no'].includes(s)) return false; if(s.length>2) return true; } return false; };
+    let u=0,m=0,a=0; listF.forEach(r=>{ if(isSudah(r,['diusulkan','statususulan','tanggalusulan','usulan','pengusul','sudahdiusulkan'])) u++; if(isSudah(r,['maker','statusmaker','tanggalmaker','dimaker','sudahmaker'])) m++; if(isSudah(r,['approve','statusapprove','tanggalapprove','diapprove','sudahapprove','disetujui'])) a++; });
+    const pu=total?Math.round(u/total*100):0, pmk=total?Math.round(m/total*100):0, pa=total?Math.round(a/total*100):0;
+    document.getElementById('makerTotal').textContent='Total '+total;
+    document.getElementById('usulSudah').textContent=u; document.getElementById('usulBelum').textContent=total-u;
+    document.getElementById('makerSudah').textContent=m; document.getElementById('makerBelum').textContent=total-m;
+    document.getElementById('approveSudah').textContent=a; document.getElementById('approveBelum').textContent=total-a;
+    document.getElementById('usulPersen').textContent=pu+'%'; document.getElementById('makerPersen2').textContent=pmk+'%'; document.getElementById('approvePersen').textContent=pa+'%'; document.getElementById('makerPersen').textContent=pa+'%';
+    document.getElementById('barUsul').style.width=pu+'%'; document.getElementById('barMaker').style.width=pmk+'%'; document.getElementById('barApprove').style.width=pa+'%';
+    setDonut('donutMaker',pa,'#F2A93B');
+  }catch(e){}
+  try{
+    const {data}=await _supabase.rpc('list_po_barang'); let list=filterListSppg(profil,data||[]);
+    if(!list.length){ let q2=_supabase.from('po_barang').select('*'); if(harusFilterSppg(profil)) q2=q2.eq('idsppg', getMyIdSppg(profil)); const {data:tb}=await q2; list=tb||[]; }
+    const g={}; list.forEach(x=>{ const nama=(x.namabarang||'').trim(); if(!nama) return; if(!g[nama]) g[nama]={count:0,qty:0,satuan:x.satuan||''}; g[nama].count+=1; g[nama].qty+=num(x.quantity||x.qty||0); if(x.satuan) g[nama].satuan=x.satuan; });
+    const top=Object.keys(g).map(k=>({nama:k,...g[k]})).sort((a,b)=>b.count-a.count).slice(0,4);
+    const max=Math.max(...top.map(t=>t.count),1); const colors=['#2EC4B6','#5C9CE6','#66BB6A','#F2A93B'];
+    document.getElementById('topBarangPO').innerHTML=top.length?top.map((t,i)=>`<div><div class="flex justify-between text-[11px]"><span class="font-medium text-slate-700">${t.nama} <span class="text-slate-400">• ${t.qty.toLocaleString('id-ID')} ${t.satuan}</span></span><b>${t.count}x</b></div><div class="bar mt-0.5"><div style="background:${colors[i%4]}; width:${Math.round(t.count/max*100)}%"></div></div></div>`).join(''):'<p class="text-slate-400 text-xs">Belum ada PO.</p>';
+  }catch(e){}
+  await loadRAB(profil);
+}
+function renderQuickMenu(role){
+  const all=[
+    {label:'Master SPPG',href:'master_sppg.html',icon:'fa-building',color:'bg-blue-50 text-blue-600',roles:['superuser','ka_plo_pic']},
+    {label:'Master Petugas',href:'master_petugas.html',icon:'fa-user-tie',color:'bg-violet-50 text-violet-600',roles:['superuser','ka_plo_pic']},
+    {label:'Master KPM',href:'master_kpm.html',icon:'fa-users',color:'bg-emerald-50 text-emerald-600',roles:['superuser','ka_plo_pic','asistenlapangan']},
+    {label:'Master Relawan',href:'master_relawan.html',icon:'fa-hand-holding-heart',color:'bg-pink-50 text-pink-600',roles:['superuser','ka_plo_pic','asistenlapangan']},
+    {label:'Master Suplier',href:'master_suplier.html',icon:'fa-store',color:'bg-teal-50 text-teal-600',roles:['superuser','ka_plo_pic','admin']},
+    {label:'Master Barang',href:'master_barang.html',icon:'fa-boxes-stacked',color:'bg-cyan-50 text-cyan-600',roles:['superuser','ka_plo_pic','admin']},
+    {label:'RAB Bahan Baku',href:'rab_bahan_baku.html',icon:'fa-calculator',color:'bg-amber-50 text-amber-600',roles:['superuser','ka_plo_pic']},
+    {label:'RAB Operasional',href:'rab_operasional.html',icon:'fa-file-invoice-dollar',color:'bg-orange-50 text-orange-600',roles:['superuser','ka_plo_pic']},
+    {label:'PO Barang',href:'po_barang.html',icon:'fa-cart-shopping',color:'bg-indigo-50 text-indigo-600',roles:['superuser','ka_plo_pic']},
+    {label:'Data PM On Going',href:'data_pm_on_going.html',icon:'fa-list-check',color:'bg-slate-100 text-slate-600',roles:['superuser','ka_plo_pic','asistenlapangan']},
+    {label:'Absen Relawan',href:'absen_relawan.html',icon:'fa-clipboard-check',color:'bg-lime-50 text-lime-600',roles:['superuser','ka_plo_pic','asistenlapangan']},
+    {label:'Maker',href:'maker.html',icon:'fa-user-check',color:'bg-blue-50 text-blue-600',roles:['superuser','ka_plo_pic']},
+  ];
+  const list=all.filter(m=>m.roles.includes(role));
+  document.getElementById('quickMenu').innerHTML=list.map(m=>`<a href="${m.href}" class="border rounded-lg p-2.5 hover:shadow-md block bg-white"><div class="w-8 h-8 rounded-lg ${m.color} flex items-center justify-center mb-1.5 text-sm"><i class="fa-solid ${m.icon}"></i></div><p class="text-xs font-semibold">${m.label}</p></a>`).join('');
+}
+document.getElementById('btnLogout').addEventListener('click', async()=>{ sessionStorage.removeItem('lpdh_auth'); await _supabase.auth.signOut(); window.location.replace('../index.html'); });
+checkAuthAndLoad();
+</script>
+</body>
+</html>

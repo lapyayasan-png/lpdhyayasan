@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saldo Awal - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="text-base font-semibold text-slate-800">Keuangan • Saldo Awal</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-lg"></i></button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50 space-y-6">
+            <!-- RINGKASAN SALDO AWAL PER POS -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-semibold text-slate-500 uppercase">Total Saldo Awal</div>
+                    <div id="sumTotalSa" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-semibold text-teal-600 uppercase">Bahan Baku</div>
+                    <div id="sumBbSa" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-semibold text-blue-600 uppercase">Operasional</div>
+                    <div id="sumOpSa" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-semibold text-amber-600 uppercase">Insentif SPPG</div>
+                    <div id="sumInsSa" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</div>
+                </div>
+            </div>
+
+            <!-- FORM INPUT SALDO AWAL -->
+            <div id="cardFormSaldoAwal" class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="mb-5">
+                    <h2 class="text-lg font-bold text-slate-800">Input Saldo Awal Per Pos</h2>
+                    <p id="subtitleSaldoAwal" class="text-xs text-slate-500">Catat saldo pembuka per SPPG, pos anggaran, dan rekening bank/kas tunai.</p>
+                </div>
+
+                <form id="formSaldoAwal" class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">SPPG (idsppg) *</label>
+                            <select id="sa_idsppg" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="">Memuat SPPG...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal *</label>
+                            <input type="date" id="sa_tanggal" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Pos *</label>
+                            <select id="sa_jenis_pos" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="Bahan Baku">Bahan Baku</option>
+                                <option value="Operasional">Operasional</option>
+                                <option value="Insentif SPPG">Insentif SPPG</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Metode Kas *</label>
+                            <select id="sa_metode_kas" onchange="onMetodeSaChange()" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="BANK" selected>BANK</option>
+                                <option value="TUNAI">TUNAI</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Akun / Bank *</label>
+                            <input type="text" id="sa_nama_akun" required value="Mandiri" placeholder="Contoh: Mandiri / BRI / Kas Tunai" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal Saldo Awal (Rp) *</label>
+                            <input type="number" id="sa_nominal" required min="0.01" step="0.01" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold">
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Uraian *</label>
+                            <input type="text" id="sa_uraian" required placeholder="Contoh: Saldo awal pembuka November 2026" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" onclick="resetFormSa()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Reset</button>
+                        <button type="submit" id="btnSimpanSa" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-floppy-disk"></i> Simpan Saldo Awal
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- DAFTAR SALDO AWAL -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Daftar Saldo Awal Tercatat</h3>
+                        <p class="text-xs text-slate-500">Data bersumber dari transaksi berjenis SALDO_AWAL pada master_transaksi.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="cariSa" oninput="renderDaftarSa()" placeholder="Cari pos / akun / uraian..." class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm">
+                        <button type="button" onclick="loadDaftarSa()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+                            <i class="fa-solid fa-rotate-right"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th class="p-3">ID Keuangan</th>
+                                <th class="p-3">Tanggal</th>
+                                <th class="p-3">SPPG</th>
+                                <th class="p-3">Jenis Pos</th>
+                                <th class="p-3">Akun</th>
+                                <th class="p-3">Uraian</th>
+                                <th class="p-3 text-right">Nominal</th>
+                                <th class="p-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daftarSaBody" class="text-sm text-slate-700 divide-y divide-slate-100">
+                            <tr><td colspan="8" class="p-4 text-center text-slate-400">Memuat saldo awal...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        let currentProfil = null;
+        let izinHalaman = { can_view: true, can_add: true, can_edit: true, can_delete: false };
+        let DATA_SA = [];
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function rupiah(n) {
+            const val = Number(n || 0);
+            const hasDecimal = Math.abs(val % 1) > 0.000001;
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: hasDecimal ? 2 : 0,
+                maximumFractionDigits: hasDecimal ? 2 : 0
+            }).format(val);
+        }
+        function num(v) {
+            return Number(v || 0) || 0;
+        }
+        function todayID() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function onMetodeSaChange() {
+            const metode = document.getElementById('sa_metode_kas').value;
+            const akunEl = document.getElementById('sa_nama_akun');
+            if (metode === 'TUNAI') {
+                akunEl.value = 'Kas Tunai';
+            } else if (akunEl.value === 'Kas Tunai') {
+                akunEl.value = 'Mandiri';
+            }
+        }
+
+        function resetFormSa() {
+            document.getElementById('formSaldoAwal').reset();
+            document.getElementById('sa_tanggal').value = todayID();
+            document.getElementById('sa_metode_kas').value = 'BANK';
+            document.getElementById('sa_nama_akun').value = 'Mandiri';
+            if (currentProfil && harusFilterSppg(currentProfil)) {
+                document.getElementById('sa_idsppg').value = getMyIdSppg(currentProfil);
+            }
+        }
+
+        async function loadPilihanSppgSa(profil) {
+            const sel = document.getElementById('sa_idsppg');
+            const { data, error } = await _supabase.rpc('list_master_sppg');
+            if (error) {
+                sel.innerHTML = `<option value="">Gagal memuat SPPG</option>`;
+                return;
+            }
+            const list = filterListSppg(profil, data || []);
+            if (!list.length) {
+                sel.innerHTML = `<option value="">Tidak ada SPPG tersedia</option>`;
+                return;
+            }
+            sel.innerHTML = list.map(s => `<option value="${escapeHtml(s.idsppg)}">${escapeHtml(s.idsppg)} - ${escapeHtml(s.namasppg || '')}</option>`).join('');
+
+            if (harusFilterSppg(profil)) {
+                sel.value = getMyIdSppg(profil);
+                sel.disabled = true;
+            } else {
+                sel.disabled = false;
+            }
+        }
+
+        function updateRingkasanSa(list) {
+            let total = 0, bb = 0, op = 0, ins = 0;
+            list.forEach(r => {
+                const n = num(r.nominal);
+                total += n;
+                if (r.jenis_pos === 'Bahan Baku') bb += n;
+                else if (r.jenis_pos === 'Operasional') op += n;
+                else if (r.jenis_pos === 'Insentif SPPG') ins += n;
+            });
+            document.getElementById('sumTotalSa').textContent = rupiah(total);
+            document.getElementById('sumBbSa').textContent = rupiah(bb);
+            document.getElementById('sumOpSa').textContent = rupiah(op);
+            document.getElementById('sumInsSa').textContent = rupiah(ins);
+        }
+
+        async function loadDaftarSa() {
+            const tbody = document.getElementById('daftarSaBody');
+            const { data, error } = await _supabase
+                .from('master_transaksi')
+                .select('*')
+                .eq('jenis_transaksi', 'SALDO_AWAL')
+                .eq('is_deleted', false)
+                .order('tanggal', { ascending: false });
+
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-red-500">Gagal memuat saldo awal: ${escapeHtml(error.message)}</td></tr>`;
+                return;
+            }
+
+            DATA_SA = filterListSppg(currentProfil, data || []);
+            updateRingkasanSa(DATA_SA);
+            renderDaftarSa();
+        }
+
+        async function hapusSaldoAwal(idKeuangan, labelInfo) {
+            if (!izinHalaman.can_delete) {
+                alert('Kamu tidak punya izin Hapus data.');
+                return;
+            }
+            if (!idKeuangan) {
+                alert('ID Keuangan tidak ditemukan.');
+                return;
+            }
+
+            const yakin = confirm(`Yakin ingin menghapus saldo awal (${labelInfo})?\nData akan ditandai terhapus (soft delete) dan tidak masuk perhitungan saldo.`);
+            if (!yakin) return;
+
+            const { error } = await _supabase
+                .from('master_transaksi')
+                .update({ is_deleted: true })
+                .eq('idkeuangan', idKeuangan)
+                .eq('jenis_transaksi', 'SALDO_AWAL');
+
+            if (error) {
+                alert('Gagal menghapus saldo awal: ' + error.message);
+                return;
+            }
+
+            alert('Saldo awal berhasil dihapus.');
+            await loadDaftarSa();
+        }
+
+        function renderDaftarSa() {
+            const tbody = document.getElementById('daftarSaBody');
+            const q = (document.getElementById('cariSa').value || '').trim().toLowerCase();
+            const list = DATA_SA.filter(r => {
+                if (!q) return true;
+                return String(r.idkeuangan || '').toLowerCase().includes(q) ||
+                       String(r.jenis_pos || '').toLowerCase().includes(q) ||
+                       String(r.nama_akun || '').toLowerCase().includes(q) ||
+                       String(r.uraian || '').toLowerCase().includes(q);
+            });
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada data saldo awal.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(r => {
+                const idKeu = String(r.idkeuangan || '');
+                const labelInfo = `${idKeu} • ${r.jenis_pos || ''} • ${rupiah(r.nominal)}`;
+                const tombolHapus = izinHalaman.can_delete
+                    ? `<button type="button" onclick="hapusSaldoAwal('${escapeHtml(idKeu)}', '${escapeHtml(labelInfo)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-semibold transition" title="Hapus Saldo Awal"><i class="fa-solid fa-trash"></i> Hapus</button>`
+                    : `<span class="text-xs text-slate-400">-</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-3 font-mono text-xs text-slate-600">${escapeHtml(idKeu || '-')}</td>
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.tanggal || '-')}</td>
+                        <td class="p-3 font-mono text-xs">${escapeHtml(r.idsppg || '-')}</td>
+                        <td class="p-3 text-xs font-semibold">${escapeHtml(r.jenis_pos || '-')}</td>
+                        <td class="p-3 text-xs">${escapeHtml(r.nama_akun || '-')} <span class="text-slate-400">(${escapeHtml(r.metode_kas || 'BANK')})</span></td>
+                        <td class="p-3 text-xs">${escapeHtml(r.uraian || '-')}</td>
+                        <td class="p-3 text-right font-semibold">${rupiah(r.nominal)}</td>
+                        <td class="p-3 text-center whitespace-nowrap">${tombolHapus}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('formSaldoAwal').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!izinHalaman.can_add) {
+                alert('Kamu tidak punya izin Tambah data.');
+                return;
+            }
+
+            const idsppg = paksaIdSppgSimpan(currentProfil, document.getElementById('sa_idsppg').value);
+            const nominal = num(document.getElementById('sa_nominal').value);
+            if (!idsppg) {
+                alert('SPPG wajib dipilih.');
+                return;
+            }
+            if (nominal <= 0) {
+                alert('Nominal saldo awal harus lebih dari 0.');
+                return;
+            }
+
+            const { data: sessionData } = await _supabase.auth.getUser();
+            const userId = sessionData?.user?.id || null;
+
+            const payload = {
+                idsppg,
+                tanggal: document.getElementById('sa_tanggal').value,
+                jenis_transaksi: 'SALDO_AWAL',
+                jenis_pos: document.getElementById('sa_jenis_pos').value,
+                metode_kas: document.getElementById('sa_metode_kas').value,
+                nama_akun: document.getElementById('sa_nama_akun').value.trim(),
+                uraian: document.getElementById('sa_uraian').value.trim(),
+                nominal,
+                created_by: userId
+            };
+
+            const { error } = await _supabase.from('master_transaksi').insert(payload);
+            if (error) {
+                alert('Gagal menyimpan saldo awal: ' + error.message);
+                return;
+            }
+
+            alert('Saldo awal berhasil disimpan!');
+            resetFormSa();
+            await loadDaftarSa();
+        });
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('keuangan_saldo_awal');
+            if (!auth) return;
+            currentProfil = auth.profil;
+            izinHalaman = auth.izinHalaman || izinHalaman;
+
+            document.getElementById('userName').textContent = currentProfil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (currentProfil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(currentProfil.role);
+
+            if (harusFilterSppg(currentProfil)) {
+                document.getElementById('subtitleSaldoAwal').textContent =
+                    `SPPG Aktif: ${getMyIdSppg(currentProfil)} • Catat saldo pembuka per pos anggaran dan rekening bank/kas tunai.`;
+            }
+
+            if (!izinHalaman.can_add) {
+                document.getElementById('cardFormSaldoAwal').style.display = 'none';
+            }
+
+            if (currentProfil.role === 'superuser') {
+                const { data } = await _supabase.rpc('list_semua_user');
+                const count = (data || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+
+            document.getElementById('sa_tanggal').value = todayID();
+            await loadPilihanSppgSa(currentProfil);
+            await loadDaftarSa();
+        }
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

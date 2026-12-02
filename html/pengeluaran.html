@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengeluaran - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-14 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-1.5 rounded-lg hover:bg-slate-100"><i class="fa-solid fa-bars text-base"></i></button>
+                <div class="text-sm font-semibold text-slate-800">Keuangan • Pengeluaran</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-xs text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-[11px] text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-2 text-slate-400 hover:text-red-600 transition p-1.5 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-base"></i></button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-3">
+            <!-- FILTER PERIODE & POS -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm px-4 py-2">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-800">Monitoring Uang Masuk & Pengeluaran</h2>
+                        <p id="subtitlePengeluaran" class="text-[11px] text-slate-500">Rekap uang masuk (Saldo Awal + SP2D), uang keluar, dan saldo berjalan per pos.</p>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-2">
+                        <div>
+                            <label class="block text-[9px] font-semibold text-slate-500 uppercase">Dari</label>
+                            <input type="date" id="fltTglAwal" onchange="hitungSemua()" class="px-2 py-1 border border-slate-300 rounded-lg text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-semibold text-slate-500 uppercase">Sampai</label>
+                            <input type="date" id="fltTglAkhir" onchange="hitungSemua()" class="px-2 py-1 border border-slate-300 rounded-lg text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] font-semibold text-slate-500 uppercase">Pos</label>
+                            <select id="fltPos" onchange="hitungSemua()" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white">
+                                <option value="ALL">Semua Pos</option>
+                                <option value="Bahan Baku">Bahan Baku</option>
+                                <option value="Operasional">Operasional</option>
+                                <option value="Insentif SPPG">Insentif SPPG</option>
+                            </select>
+                        </div>
+                        <button type="button" onclick="resetFilterKeuangan()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+                            Reset
+                        </button>
+                        <button type="button" onclick="loadDataKeuangan()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold">
+                            <i class="fa-solid fa-rotate-right"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KARTU RINGKASAN UANG MASUK, UANG KELUAR, SALDO -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-bold uppercase text-emerald-600">Total Uang Masuk</span>
+                        <span class="w-6 h-6 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-down"></i></span>
+                    </div>
+                    <div id="sumUangMasuk" class="text-lg font-extrabold text-slate-800 mt-0.5">Rp 0</div>
+                    <p id="detailUangMasuk" class="text-[10px] text-slate-400">Saldo Awal: Rp 0 • SP2D/Pemasukan: Rp 0</p>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-bold uppercase text-rose-600">Total Uang Keluar</span>
+                        <span class="w-6 h-6 rounded-md bg-rose-50 text-rose-600 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-up"></i></span>
+                    </div>
+                    <div id="sumUangKeluar" class="text-lg font-extrabold text-slate-800 mt-0.5">Rp 0</div>
+                    <p id="detailJumlahTrxKeluar" class="text-[10px] text-slate-400">0 transaksi pengeluaran</p>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-bold uppercase text-blue-600">Sisa Saldo</span>
+                        <span class="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center text-xs"><i class="fa-solid fa-scale-balanced"></i></span>
+                    </div>
+                    <div id="sumSaldoSisa" class="text-lg font-extrabold text-slate-800 mt-0.5">Rp 0</div>
+                    <p class="text-[10px] text-slate-400">Uang Masuk dikurangi Uang Keluar</p>
+                </div>
+            </div>
+
+            <!-- 3 PANEL SEJAJAR: POS, DONUT CHART, LINE CHART -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
+                <!-- Panel 1: 3 Pos Rapat -->
+                <div class="h-[185px] flex flex-col gap-1.5">
+                    <div class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-sm flex flex-col justify-center">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] font-bold uppercase text-teal-700">Pos Bahan Baku</span>
+                            <span id="posBbSisa" class="text-[11px] font-extrabold text-slate-800">Sisa: Rp 0</span>
+                        </div>
+                        <div class="flex justify-between text-[11px] text-slate-600">
+                            <span>Masuk: <b id="posBbMasuk" class="text-emerald-600">Rp 0</b></span>
+                            <span>Keluar: <b id="posBbKeluar" class="text-rose-600">Rp 0</b></span>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-sm flex flex-col justify-center">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] font-bold uppercase text-blue-700">Pos Operasional</span>
+                            <span id="posOpSisa" class="text-[11px] font-extrabold text-slate-800">Sisa: Rp 0</span>
+                        </div>
+                        <div class="flex justify-between text-[11px] text-slate-600">
+                            <span>Masuk: <b id="posOpMasuk" class="text-emerald-600">Rp 0</b></span>
+                            <span>Keluar: <b id="posOpKeluar" class="text-rose-600">Rp 0</b></span>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-sm flex flex-col justify-center">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] font-bold uppercase text-amber-700">Pos Insentif SPPG</span>
+                            <span id="posInsSisa" class="text-[11px] font-extrabold text-slate-800">Sisa: Rp 0</span>
+                        </div>
+                        <div class="flex justify-between text-[11px] text-slate-600">
+                            <span>Masuk: <b id="posInsMasuk" class="text-emerald-600">Rp 0</b></span>
+                            <span>Keluar: <b id="posInsKeluar" class="text-rose-600">Rp 0</b></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel 2: Chart Donut -->
+                <div class="h-[185px] bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-sm flex flex-col">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <h3 class="text-xs font-bold text-slate-800">Keluar per Pos</h3>
+                        <span class="text-[10px] text-slate-400">Proporsi</span>
+                    </div>
+                    <div class="relative flex-1 min-h-0 flex items-center justify-center">
+                        <canvas id="chartDonutPos"></canvas>
+                    </div>
+                </div>
+
+                <!-- Panel 3: Chart Line -->
+                <div class="h-[185px] bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-sm flex flex-col">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <h3 class="text-xs font-bold text-slate-800">Tren Harian Masuk vs Keluar</h3>
+                        <span class="text-[10px] text-slate-400">Per tanggal</span>
+                    </div>
+                    <div class="relative flex-1 min-h-0">
+                        <canvas id="chartLineArusKas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABEL DAFTAR PENGELUARAN -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-4">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-2.5">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Daftar Transaksi Pengeluaran</h3>
+                        <p class="text-[11px] text-slate-500">Menampilkan transaksi berjenis PENGELUARAN pada master_transaksi (read-only).</p>
+                    </div>
+                    <input type="text" id="cariPengeluaran" oninput="renderTabelPengeluaran()" placeholder="Cari ID / Maker / Uraian..." class="px-3 py-1 border border-slate-300 rounded-lg text-xs">
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th class="p-2">ID Keuangan</th>
+                                <th class="p-2">Tanggal</th>
+                                <th class="p-2">SPPG</th>
+                                <th class="p-2">Jenis Pos</th>
+                                <th class="p-2">Akun</th>
+                                <th class="p-2">Ref Maker / SP2D</th>
+                                <th class="p-2">Uraian</th>
+                                <th class="p-2 text-right">Nominal Keluar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pengeluaranTableBody" class="text-xs text-slate-700 divide-y divide-slate-100">
+                            <tr><td colspan="8" class="p-3 text-center text-slate-400">Memuat data pengeluaran...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        let currentProfil = null;
+        let SEMUA_TRANSAKSI = [];
+        let LIST_KELUAR_TERFILTER = [];
+        let donutChartInstance = null;
+        let lineChartInstance = null;
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function rupiah(n) {
+            const val = Number(n || 0);
+            const hasDecimal = Math.abs(val % 1) > 0.000001;
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: hasDecimal ? 2 : 0,
+                maximumFractionDigits: hasDecimal ? 2 : 0
+            }).format(val);
+        }
+        function num(v) {
+            return Number(v || 0) || 0;
+        }
+
+        function resetFilterKeuangan() {
+            document.getElementById('fltTglAwal').value = '';
+            document.getElementById('fltTglAkhir').value = '';
+            document.getElementById('fltPos').value = 'ALL';
+            document.getElementById('cariPengeluaran').value = '';
+            hitungSemua();
+        }
+
+        function lolosFilterTanggalDanPos(row, tglAwal, tglAkhir, posFilter) {
+            const tgl = String(row.tanggal || '').slice(0, 10);
+            if (tglAwal && tgl && tgl < tglAwal) return false;
+            if (tglAkhir && tgl && tgl > tglAkhir) return false;
+            if (posFilter && posFilter !== 'ALL') {
+                if (String(row.jenis_pos || '').trim() !== posFilter) return false;
+            }
+            return true;
+        }
+
+        function renderCharts(perPos, dailyMap) {
+            const donutCtx = document.getElementById('chartDonutPos').getContext('2d');
+            const bbKeluar = perPos['Bahan Baku'].keluar;
+            const opKeluar = perPos['Operasional'].keluar;
+            const insKeluar = perPos['Insentif SPPG'].keluar;
+
+            if (donutChartInstance) {
+                donutChartInstance.destroy();
+            }
+            donutChartInstance = new Chart(donutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Bahan Baku', 'Operasional', 'Insentif'],
+                    datasets: [{
+                        data: [bbKeluar, opKeluar, insKeluar],
+                        backgroundColor: ['#0d9488', '#2563eb', '#d97706'],
+                        borderColor: '#ffffff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { boxWidth: 9, padding: 6, font: { size: 10 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.label}: ${rupiah(ctx.parsed)}`
+                            }
+                        }
+                    }
+                }
+            });
+
+            const lineCtx = document.getElementById('chartLineArusKas').getContext('2d');
+            const sortedDates = Object.keys(dailyMap).sort();
+            const masukSeries = sortedDates.map(tgl => dailyMap[tgl].masuk);
+            const keluarSeries = sortedDates.map(tgl => dailyMap[tgl].keluar);
+
+            if (lineChartInstance) {
+                lineChartInstance.destroy();
+            }
+            lineChartInstance = new Chart(lineCtx, {
+                type: 'line',
+                data: {
+                    labels: sortedDates,
+                    datasets: [
+                        {
+                            label: 'Masuk',
+                            data: masukSeries,
+                            borderColor: '#059669',
+                            backgroundColor: 'rgba(5, 150, 105, 0.12)',
+                            tension: 0.3,
+                            fill: true,
+                            pointRadius: 2
+                        },
+                        {
+                            label: 'Keluar',
+                            data: keluarSeries,
+                            borderColor: '#e11d48',
+                            backgroundColor: 'rgba(225, 29, 72, 0.1)',
+                            tension: 0.3,
+                            fill: true,
+                            pointRadius: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { boxWidth: 9, padding: 4, font: { size: 10 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${rupiah(ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { font: { size: 9 }, maxTicksLimit: 5 } },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                font: { size: 9 },
+                                maxTicksLimit: 4,
+                                callback: (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID')
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function hitungSemua() {
+            const tglAwal = document.getElementById('fltTglAwal').value || '';
+            const tglAkhir = document.getElementById('fltTglAkhir').value || '';
+            const posFilter = document.getElementById('fltPos').value || 'ALL';
+
+            const rows = SEMUA_TRANSAKSI.filter(r => lolosFilterTanggalDanPos(r, tglAwal, tglAkhir, posFilter));
+
+            let saldoAwal = 0, pemasukanSp2d = 0, pengeluaran = 0, cntKeluar = 0;
+            const perPos = {
+                'Bahan Baku': { masuk: 0, keluar: 0 },
+                'Operasional': { masuk: 0, keluar: 0 },
+                'Insentif SPPG': { masuk: 0, keluar: 0 }
+            };
+            const dailyMap = {};
+            const listKeluar = [];
+
+            rows.forEach(r => {
+                const jenis = String(r.jenis_transaksi || '').toUpperCase().trim();
+                const pos = String(r.jenis_pos || '').trim();
+                const nominal = num(r.nominal);
+                const tgl = String(r.tanggal || '').slice(0, 10) || 'Tanpa Tanggal';
+
+                if (!dailyMap[tgl]) {
+                    dailyMap[tgl] = { masuk: 0, keluar: 0 };
+                }
+
+                if (jenis === 'SALDO_AWAL') {
+                    saldoAwal += nominal;
+                    dailyMap[tgl].masuk += nominal;
+                    if (perPos[pos]) perPos[pos].masuk += nominal;
+                } else if (jenis === 'PEMASUKAN') {
+                    pemasukanSp2d += nominal;
+                    dailyMap[tgl].masuk += nominal;
+                    if (perPos[pos]) perPos[pos].masuk += nominal;
+                } else if (jenis === 'PENGELUARAN') {
+                    pengeluaran += nominal;
+                    cntKeluar += 1;
+                    dailyMap[tgl].keluar += nominal;
+                    if (perPos[pos]) perPos[pos].keluar += nominal;
+                    listKeluar.push(r);
+                }
+            });
+
+            const totalMasuk = saldoAwal + pemasukanSp2d;
+            const sisaSaldo = totalMasuk - pengeluaran;
+
+            document.getElementById('sumUangMasuk').textContent = rupiah(totalMasuk);
+            document.getElementById('detailUangMasuk').textContent =
+                `Saldo Awal: ${rupiah(saldoAwal)} • Pemasukan/SP2D: ${rupiah(pemasukanSp2d)}`;
+
+            document.getElementById('sumUangKeluar').textContent = rupiah(pengeluaran);
+            document.getElementById('detailJumlahTrxKeluar').textContent = `${cntKeluar} transaksi pengeluaran`;
+
+            const sisaEl = document.getElementById('sumSaldoSisa');
+            sisaEl.textContent = rupiah(sisaSaldo);
+            sisaEl.className = sisaSaldo < 0
+                ? 'text-lg font-extrabold text-rose-600 mt-0.5'
+                : 'text-lg font-extrabold text-slate-800 mt-0.5';
+
+            const bbSisa = perPos['Bahan Baku'].masuk - perPos['Bahan Baku'].keluar;
+            const opSisa = perPos['Operasional'].masuk - perPos['Operasional'].keluar;
+            const insSisa = perPos['Insentif SPPG'].masuk - perPos['Insentif SPPG'].keluar;
+
+            document.getElementById('posBbMasuk').textContent = rupiah(perPos['Bahan Baku'].masuk);
+            document.getElementById('posBbKeluar').textContent = rupiah(perPos['Bahan Baku'].keluar);
+            document.getElementById('posBbSisa').textContent = `Sisa: ${rupiah(bbSisa)}`;
+
+            document.getElementById('posOpMasuk').textContent = rupiah(perPos['Operasional'].masuk);
+            document.getElementById('posOpKeluar').textContent = rupiah(perPos['Operasional'].keluar);
+            document.getElementById('posOpSisa').textContent = `Sisa: ${rupiah(opSisa)}`;
+
+            document.getElementById('posInsMasuk').textContent = rupiah(perPos['Insentif SPPG'].masuk);
+            document.getElementById('posInsKeluar').textContent = rupiah(perPos['Insentif SPPG'].keluar);
+            document.getElementById('posInsSisa').textContent = `Sisa: ${rupiah(insSisa)}`;
+
+            renderCharts(perPos, dailyMap);
+
+            LIST_KELUAR_TERFILTER = listKeluar;
+            renderTabelPengeluaran();
+        }
+
+        function renderTabelPengeluaran() {
+            const tbody = document.getElementById('pengeluaranTableBody');
+            const q = (document.getElementById('cariPengeluaran').value || '').trim().toLowerCase();
+
+            const list = LIST_KELUAR_TERFILTER.filter(r => {
+                if (!q) return true;
+                return String(r.idkeuangan || '').toLowerCase().includes(q) ||
+                       String(r.idmaker || '').toLowerCase().includes(q) ||
+                       String(r.nomor_sp2d || '').toLowerCase().includes(q) ||
+                       String(r.jenis_pos || '').toLowerCase().includes(q) ||
+                       String(r.uraian || '').toLowerCase().includes(q);
+            });
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-slate-400">Belum ada data pengeluaran pada filter ini.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(r => {
+                const refInfo = r.idmaker || r.nomor_sp2d || '-';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-2 font-mono text-[11px] text-slate-600">${escapeHtml(r.idkeuangan || '-')}</td>
+                        <td class="p-2 whitespace-nowrap">${escapeHtml(r.tanggal || '-')}</td>
+                        <td class="p-2 font-mono text-[11px]">${escapeHtml(r.idsppg || '-')}</td>
+                        <td class="p-2 text-xs font-semibold">${escapeHtml(r.jenis_pos || '-')}</td>
+                        <td class="p-2 text-xs">${escapeHtml(r.nama_akun || '-')} <span class="text-slate-400">(${escapeHtml(r.metode_kas || 'BANK')})</span></td>
+                        <td class="p-2 font-mono text-[11px] text-slate-500">${escapeHtml(refInfo)}</td>
+                        <td class="p-2 text-xs">${escapeHtml(r.uraian || '-')}</td>
+                        <td class="p-2 text-right font-semibold text-rose-600">${rupiah(r.nominal)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadDataKeuangan() {
+            const tbody = document.getElementById('pengeluaranTableBody');
+            tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-slate-400">Memuat data keuangan...</td></tr>`;
+
+            const { data, error } = await _supabase
+                .from('master_transaksi')
+                .select('*')
+                .eq('is_deleted', false)
+                .order('tanggal', { ascending: false });
+
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-red-500">Gagal memuat transaksi: ${escapeHtml(error.message)}</td></tr>`;
+                return;
+            }
+
+            SEMUA_TRANSAKSI = filterListSppg(currentProfil, data || []);
+            hitungSemua();
+        }
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('keuangan_pengeluaran');
+            if (!auth) return;
+            currentProfil = auth.profil;
+
+            document.getElementById('userName').textContent = currentProfil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (currentProfil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(currentProfil.role);
+
+            if (harusFilterSppg(currentProfil)) {
+                document.getElementById('subtitlePengeluaran').textContent =
+                    `SPPG Aktif: ${getMyIdSppg(currentProfil)} • Rekap uang masuk, uang keluar, dan saldo berjalan per pos.`;
+            }
+
+            if (currentProfil.role === 'superuser') {
+                const { data } = await _supabase.rpc('list_semua_user');
+                const count = (data || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+
+            await loadDataKeuangan();
+        }
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

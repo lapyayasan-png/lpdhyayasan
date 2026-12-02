@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Approve User - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR: dirender instan dari js/sidebar.js V4, tanpa kedip -->
+    <!-- Menu Role udah nggak ada di V4, jadi nggak akan muncul lagi -->
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <!-- Main Wrapper -->
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <!-- Topbar (SAMA kayak dashboard) -->
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100" title="Kecilkan/Besarkan Menu">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div class="text-base font-semibold text-slate-800">Approve User</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Superuser</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar">
+                    <i class="fa-solid fa-right-from-bracket text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Content Area - ISI APPROVE -->
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50">
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                    <div>
+                        <h1 class="font-bold text-slate-800">Menunggu Persetujuan</h1>
+                        <p class="text-xs text-slate-500 mt-0.5">Pilih role dulu, baru klik Setujui. User langsung bisa login setelah disetujui.</p>
+                    </div>
+                    <button onclick="loadMenunggu()" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg font-medium">Refresh</button>
+                </div>
+                <div id="list" class="divide-y divide-slate-100"></div>
+                <div id="empty" class="p-10 text-center hidden">
+                    <i class="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i>
+                    <p class="text-sm text-slate-500">Tidak ada akun yang menunggu. Semua sudah beres 🎉</p>
+                </div>
+            </div>
+            <p id="msg" class="text-xs mt-4 text-center font-medium min-h-[18px]"></p>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        async function checkAuthAndLoad() {
+            // V4: sidebar + auth pake initSidebar, nggak manual lagi
+            const auth = await initSidebar('approve');
+            if (!auth) return;
+            const profil = auth.profil;
+            // Pengaman ganda: halaman ini cuma Superuser
+            if (profil.role !== 'superuser' || profil.status !== 'disetujui') {
+                alert('Halaman ini khusus Superuser!');
+                window.location.replace('dashboard.html');
+                return;
+            }
+            document.getElementById('userName').textContent = profil.nama || profil.email || 'Superuser';
+            document.getElementById('userAvatar').textContent = (profil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(profil.role);
+            loadMenunggu();
+        }
+
+        async function loadMenunggu() {
+            const { data } = await _supabase.rpc('list_menunggu');
+            const listEl = document.getElementById('list');
+            const emptyEl = document.getElementById('empty');
+            const badge = document.getElementById('badgeApprove');
+            if (!data || data.length === 0) {
+                listEl.innerHTML = ''; emptyEl.classList.remove('hidden');
+                if (badge) badge.classList.add('hidden'); return;
+            }
+            emptyEl.classList.add('hidden');
+            if (badge) { badge.textContent = data.length; badge.classList.remove('hidden'); }
+            listEl.innerHTML = data.map(u => `
+                <div class="p-5 flex flex-col md:flex-row md:items-center gap-4">
+                    <div class="flex-1 min-w-0">
+                        <p class="font-semibold text-slate-800 truncate">${u.nama || '(Belum isi nama)'}</p>
+                        <p class="text-xs text-slate-500 truncate">${u.email} • IDSPPG: <b class="text-slate-700">${u.idsppg || '-'}</b></p>
+                        <p class="text-[11px] text-slate-400">Daftar: ${new Date(u.created_at).toLocaleString('id-ID')}</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <select id="role-${u.id}" class="text-sm border border-slate-300 rounded-lg px-2 py-2 bg-white">
+                            <option value="admin">Admin</option>
+                            <option value="ka_plo_pic">KA PLO / PIC</option>
+                            <option value="asistenlapangan">Asisten Lapangan</option>
+                        </select>
+                        <button onclick="approve('${u.id}')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg font-semibold">Setujui</button>
+                        <button onclick="tolak('${u.id}')" class="text-xs bg-red-100 hover:bg-red-200 text-red-600 px-3 py-2 rounded-lg font-semibold">Tolak</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function approve(userId) {
+            const role = document.getElementById('role-' + userId).value;
+            if (!confirm('Setujui akun ini sebagai ' + role + '?')) return;
+            const { error } = await _supabase.rpc('setujui_user', { p_user_id: userId, p_role: role });
+            if (error) { alert('Gagal: ' + error.message); return; }
+            document.getElementById('msg').textContent = 'Berhasil disetujui sebagai ' + role;
+            loadMenunggu();
+        }
+
+        async function tolak(userId) {
+            if (!confirm('Tolak akun ini?')) return;
+            const { error } = await _supabase.rpc('tolak_user', { p_user_id: userId });
+            if (error) { alert('Gagal: ' + error.message); return; }
+            loadMenunggu();
+        }
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

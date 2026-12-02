@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pemasukan (SP2D) - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="text-base font-semibold text-slate-800">Keuangan • Pemasukan (SP2D)</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-lg"></i></button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50 space-y-6">
+            <!-- FORM INPUT SP2D & PEMECAHAN 100% -->
+            <div id="cardFormSp2d" class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Input Dana Masuk (SP2D) & Pemecahan Pos</h2>
+                        <p id="subtitlePemasukan" class="text-xs text-slate-500">Catat nomor SP2D global dan pecah 100% ke pos Bahan Baku, Operasional, dan Insentif SPPG.</p>
+                    </div>
+                    <span id="statusPasBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        Belum Pas (Selisih Rp 0)
+                    </span>
+                </div>
+
+                <form id="formSp2d" class="space-y-5">
+                    <!-- BLOK A: HEADER SP2D -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">SPPG (idsppg) *</label>
+                            <select id="sp2d_idsppg" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="">Memuat SPPG...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor SP2D *</label>
+                            <input type="text" id="sp2d_nomor" required placeholder="Contoh: SP2D-001/XI/2026" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Cair *</label>
+                            <input type="date" id="sp2d_tanggal" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Metode Kas</label>
+                            <select id="sp2d_metode" onchange="onMetodeChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="BANK" selected>BANK (Normal)</option>
+                                <option value="TUNAI">TUNAI (Khusus Retur/Salah Transfer)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Akun / Bank *</label>
+                            <input type="text" id="sp2d_akun" required value="Mandiri" placeholder="Contoh: Mandiri / BRI" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal Total SP2D (Rp) *</label>
+                            <input type="number" id="sp2d_nominal_total" required min="0.01" step="0.01" placeholder="0" oninput="hitungSelisih()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold">
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Uraian *</label>
+                            <input type="text" id="sp2d_uraian" required placeholder="Contoh: Pencairan dana tahap November 2026" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+
+                    <!-- BLOK B: PEMECAHAN 100% KE POS -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Pemecahan Dana ke Pos Anggaran (Wajib 100%)</span>
+                            <div class="flex flex-wrap gap-4 text-xs">
+                                <span>Total SP2D: <b id="lblTotalSp2d" class="text-slate-800">Rp 0</b></span>
+                                <span>Sudah Dipecah: <b id="lblTotalPecah" class="text-teal-700">Rp 0</b></span>
+                                <span>Selisih: <b id="lblSelisih" class="text-red-600">Rp 0</b></span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="bg-white p-3 rounded-lg border border-slate-200">
+                                <div class="flex justify-between items-center mb-1">
+                                    <label class="text-xs font-semibold text-slate-700">Bahan Baku</label>
+                                    <button type="button" onclick="isiSisaKe('pos_bahan_baku')" class="text-[11px] text-teal-600 hover:underline font-semibold">Isi Sisa</button>
+                                </div>
+                                <input type="number" id="pos_bahan_baku" min="0" step="0.01" value="0" oninput="hitungSelisih()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                            </div>
+
+                            <div class="bg-white p-3 rounded-lg border border-slate-200">
+                                <div class="flex justify-between items-center mb-1">
+                                    <label class="text-xs font-semibold text-slate-700">Operasional</label>
+                                    <button type="button" onclick="isiSisaKe('pos_operasional')" class="text-[11px] text-teal-600 hover:underline font-semibold">Isi Sisa</button>
+                                </div>
+                                <input type="number" id="pos_operasional" min="0" step="0.01" value="0" oninput="hitungSelisih()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                            </div>
+
+                            <div class="bg-white p-3 rounded-lg border border-slate-200">
+                                <div class="flex justify-between items-center mb-1">
+                                    <label class="text-xs font-semibold text-slate-700">Insentif SPPG</label>
+                                    <button type="button" onclick="isiSisaKe('pos_insentif_sppg')" class="text-[11px] text-teal-600 hover:underline font-semibold">Isi Sisa</button>
+                                </div>
+                                <input type="number" id="pos_insentif_sppg" min="0" step="0.01" value="0" oninput="hitungSelisih()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" onclick="resetFormSp2d()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Reset</button>
+                        <button type="submit" id="btnSimpanSp2d" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-floppy-disk"></i> Simpan SP2D
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- TABEL RIWAYAT SP2D -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Riwayat Pencairan SP2D</h3>
+                        <p id="subtitleRiwayatSp2d" class="text-xs text-slate-500">Cari berdasarkan nomor SP2D untuk melacak pemasukan dan pecahan pos.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="cariNomorSp2d" oninput="renderRiwayat()" placeholder="Cari No. SP2D..." class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm">
+                        <button type="button" onclick="loadRiwayatSp2d()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+                            <i class="fa-solid fa-rotate-right"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th class="p-3">Tanggal</th>
+                                <th class="p-3">ID / No. SP2D</th>
+                                <th class="p-3">SPPG</th>
+                                <th class="p-3">Akun</th>
+                                <th class="p-3 text-right">Total SP2D</th>
+                                <th class="p-3 text-right">Bahan Baku</th>
+                                <th class="p-3 text-right">Operasional</th>
+                                <th class="p-3 text-right">Insentif SPPG</th>
+                                <th class="p-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="riwayatSp2dBody" class="text-sm text-slate-700 divide-y divide-slate-100">
+                            <tr><td colspan="9" class="p-4 text-center text-slate-400">Memuat riwayat SP2D...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        let currentProfil = null;
+        let izinHalaman = { can_view: true, can_add: true, can_edit: true, can_delete: false };
+        let RIWAYAT_SP2D = [];
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function rupiah(n) {
+            const val = Number(n || 0);
+            const hasDecimal = Math.abs(val % 1) > 0.000001;
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: hasDecimal ? 2 : 0,
+                maximumFractionDigits: hasDecimal ? 2 : 0
+            }).format(val);
+        }
+        function num(v) {
+            return Number(v || 0) || 0;
+        }
+        function todayID() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function onMetodeChange() {
+            const metode = document.getElementById('sp2d_metode').value;
+            const akunEl = document.getElementById('sp2d_akun');
+            if (metode === 'TUNAI') {
+                akunEl.value = 'Kas Tunai';
+            } else if (akunEl.value === 'Kas Tunai') {
+                akunEl.value = 'Mandiri';
+            }
+        }
+
+        function hitungSelisih() {
+            const total = num(document.getElementById('sp2d_nominal_total').value);
+            const bb = num(document.getElementById('pos_bahan_baku').value);
+            const op = num(document.getElementById('pos_operasional').value);
+            const ins = num(document.getElementById('pos_insentif_sppg').value);
+            const pecah = bb + op + ins;
+            const selisih = total - pecah;
+
+            document.getElementById('lblTotalSp2d').textContent = rupiah(total);
+            document.getElementById('lblTotalPecah').textContent = rupiah(pecah);
+
+            const selEl = document.getElementById('lblSelisih');
+            const badge = document.getElementById('statusPasBadge');
+            selEl.textContent = rupiah(selisih);
+
+            if (total > 0 && Math.abs(selisih) < 0.01) {
+                selEl.className = 'text-emerald-600 font-bold';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                badge.textContent = 'Pas 100% (Siap Simpan)';
+            } else {
+                selEl.className = 'text-red-600 font-bold';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+                badge.textContent = `Selisih ${rupiah(selisih)} (Harus Rp 0)`;
+            }
+        }
+
+        function isiSisaKe(targetId) {
+            const total = num(document.getElementById('sp2d_nominal_total').value);
+            const ids = ['pos_bahan_baku', 'pos_operasional', 'pos_insentif_sppg'];
+            const lainnya = ids.filter(id => id !== targetId).reduce((acc, id) => acc + num(document.getElementById(id).value), 0);
+            const sisa = Math.max(0, Math.round((total - lainnya) * 100) / 100);
+            document.getElementById(targetId).value = sisa;
+            hitungSelisih();
+        }
+
+        function resetFormSp2d() {
+            document.getElementById('formSp2d').reset();
+            document.getElementById('sp2d_tanggal').value = todayID();
+            document.getElementById('sp2d_metode').value = 'BANK';
+            document.getElementById('sp2d_akun').value = 'Mandiri';
+            document.getElementById('pos_bahan_baku').value = 0;
+            document.getElementById('pos_operasional').value = 0;
+            document.getElementById('pos_insentif_sppg').value = 0;
+            if (currentProfil && harusFilterSppg(currentProfil)) {
+                document.getElementById('sp2d_idsppg').value = getMyIdSppg(currentProfil);
+            }
+            hitungSelisih();
+        }
+
+        async function loadPilihanSppg(profil) {
+            const sel = document.getElementById('sp2d_idsppg');
+            const { data, error } = await _supabase.rpc('list_master_sppg');
+            if (error) {
+                sel.innerHTML = `<option value="">Gagal memuat SPPG</option>`;
+                return;
+            }
+            const list = filterListSppg(profil, data || []);
+            if (!list.length) {
+                sel.innerHTML = `<option value="">Tidak ada SPPG tersedia</option>`;
+                return;
+            }
+            sel.innerHTML = list.map(s => `<option value="${escapeHtml(s.idsppg)}">${escapeHtml(s.idsppg)} - ${escapeHtml(s.namasppg || '')}</option>`).join('');
+
+            if (harusFilterSppg(profil)) {
+                sel.value = getMyIdSppg(profil);
+                sel.disabled = true;
+            } else {
+                sel.disabled = false;
+            }
+        }
+
+        async function loadRiwayatSp2d() {
+            const tbody = document.getElementById('riwayatSp2dBody');
+            const { data, error } = await _supabase.from('v_riwayat_sp2d').select('*');
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-red-500">Gagal memuat riwayat: ${escapeHtml(error.message)}</td></tr>`;
+                return;
+            }
+            RIWAYAT_SP2D = filterListSppg(currentProfil, data || []);
+            renderRiwayat();
+        }
+
+        async function hapusSp2d(idSp2d, nomorSp2d, totalNominal) {
+            if (!izinHalaman.can_delete) {
+                alert('Kamu tidak punya izin Hapus data.');
+                return;
+            }
+            if (!idSp2d && !nomorSp2d) {
+                alert('Data SP2D tidak valid untuk dihapus.');
+                return;
+            }
+
+            const labelInfo = `${nomorSp2d || idSp2d} • ${rupiah(totalNominal)}`;
+            const yakin = confirm(`Yakin ingin menghapus data SP2D (${labelInfo})?\nHeader SP2D, detail pos, dan transaksi terkait akan dihapus/ditandai terhapus.`);
+            if (!yakin) return;
+
+            const { error } = await _supabase.rpc('fn_hapus_sp2d', {
+                p_idsp2d: idSp2d || null,
+                p_nomor_sp2d: nomorSp2d || null
+            });
+
+            if (error) {
+                alert('Gagal menghapus SP2D: ' + error.message);
+                return;
+            }
+
+            alert('Data SP2D berhasil dihapus.');
+            await loadRiwayatSp2d();
+        }
+
+        function renderRiwayat() {
+            const tbody = document.getElementById('riwayatSp2dBody');
+            const q = (document.getElementById('cariNomorSp2d').value || '').trim().toLowerCase();
+            const list = RIWAYAT_SP2D.filter(row => {
+                if (!q) return true;
+                return String(row.nomor_sp2d || '').toLowerCase().includes(q) ||
+                       String(row.idsp2d || '').toLowerCase().includes(q);
+            });
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-slate-400">Belum ada data SP2D.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(r => {
+                const idSp2d = String(r.idsp2d || '');
+                const noSp2d = String(r.nomor_sp2d || '');
+                const tombolHapus = izinHalaman.can_delete
+                    ? `<button type="button" onclick="hapusSp2d('${escapeHtml(idSp2d)}', '${escapeHtml(noSp2d)}', ${num(r.nominal_total)})" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-semibold transition" title="Hapus SP2D"><i class="fa-solid fa-trash"></i> Hapus</button>`
+                    : `<span class="text-xs text-slate-400">-</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.tanggal || '-')}</td>
+                        <td class="p-3">
+                            <div class="font-semibold text-slate-800">${escapeHtml(noSp2d || '-')}</div>
+                            <div class="text-[11px] font-mono text-slate-400">${escapeHtml(idSp2d || '')}</div>
+                        </td>
+                        <td class="p-3 font-mono text-xs">${escapeHtml(r.idsppg || '-')}</td>
+                        <td class="p-3 text-xs">${escapeHtml(r.nama_akun || '-')} <span class="text-slate-400">(${escapeHtml(r.metode_kas || 'BANK')})</span></td>
+                        <td class="p-3 text-right font-semibold">${rupiah(r.nominal_total)}</td>
+                        <td class="p-3 text-right">${rupiah(r.pos_bahan_baku)}</td>
+                        <td class="p-3 text-right">${rupiah(r.pos_operasional)}</td>
+                        <td class="p-3 text-right">${rupiah(r.pos_insentif_sppg)}</td>
+                        <td class="p-3 text-center whitespace-nowrap">${tombolHapus}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('formSp2d').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!izinHalaman.can_add) {
+                alert('Kamu tidak punya izin Tambah data.');
+                return;
+            }
+
+            const idsppg = paksaIdSppgSimpan(currentProfil, document.getElementById('sp2d_idsppg').value);
+            if (!idsppg) {
+                alert('SPPG wajib dipilih.');
+                return;
+            }
+
+            const total = num(document.getElementById('sp2d_nominal_total').value);
+            const bb = num(document.getElementById('pos_bahan_baku').value);
+            const op = num(document.getElementById('pos_operasional').value);
+            const ins = num(document.getElementById('pos_insentif_sppg').value);
+
+            if (total <= 0) {
+                alert('Nominal total SP2D harus lebih dari 0.');
+                return;
+            }
+            if (Math.abs(total - (bb + op + ins)) >= 0.01) {
+                alert('Total pecahan ke 3 pos harus sama persis (100%) dengan Nominal Total SP2D.');
+                return;
+            }
+
+            const { data: sessionData } = await _supabase.auth.getUser();
+            const userId = sessionData?.user?.id || null;
+
+            const { data: idSp2dBaru, error } = await _supabase.rpc('fn_simpan_sp2d_dan_pecahan', {
+                p_idsppg: idsppg,
+                p_nomor_sp2d: document.getElementById('sp2d_nomor').value.trim(),
+                p_tanggal: document.getElementById('sp2d_tanggal').value,
+                p_nama_akun: document.getElementById('sp2d_akun').value.trim(),
+                p_nominal_total: total,
+                p_uraian: document.getElementById('sp2d_uraian').value.trim(),
+                p_nominal_bahan_baku: bb,
+                p_nominal_operasional: op,
+                p_nominal_insentif_sppg: ins,
+                p_jenis_transaksi: 'PEMASUKAN',
+                p_metode_kas: document.getElementById('sp2d_metode').value,
+                p_user_id: userId
+            });
+
+            if (error) {
+                alert('Gagal menyimpan SP2D: ' + error.message);
+                return;
+            }
+
+            alert(`SP2D berhasil disimpan (${idSp2dBaru || 'OK'}) dan dipecah ke pos!`);
+            resetFormSp2d();
+            await loadRiwayatSp2d();
+        });
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('keuangan_pemasukan');
+            if (!auth) return;
+            currentProfil = auth.profil;
+            izinHalaman = auth.izinHalaman || izinHalaman;
+
+            document.getElementById('userName').textContent = currentProfil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (currentProfil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(currentProfil.role);
+
+            if (harusFilterSppg(currentProfil)) {
+                document.getElementById('subtitlePemasukan').textContent =
+                    `SPPG Aktif: ${getMyIdSppg(currentProfil)} • Catat nomor SP2D global dan pecah 100% ke pos Bahan Baku, Operasional, dan Insentif SPPG.`;
+            }
+
+            if (!izinHalaman.can_add) {
+                document.getElementById('cardFormSp2d').style.display = 'none';
+            }
+
+            if (currentProfil.role === 'superuser') {
+                const { data } = await _supabase.rpc('list_semua_user');
+                const count = (data || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+
+            document.getElementById('sp2d_tanggal').value = todayID();
+            await loadPilihanSppg(currentProfil);
+            hitungSelisih();
+            await loadRiwayatSp2d();
+        }
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

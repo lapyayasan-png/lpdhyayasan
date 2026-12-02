@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maker - LPDH Yayasan</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #334155;
+            overflow-x: hidden;
+            font-weight: 400;
+        }
+
+        #content-wrapper {
+            width: 100%;
+            min-height: 100vh;
+        }
+
+        .topbar {
+            height: 60px;
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.5rem;
+            position: sticky;
+            top: 0;
+            z-index: 999;
+        }
+
+        .card {
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 0.6rem;
+            overflow: hidden;
+        }
+
+        .table {
+            color: #334155;
+            margin-bottom: 0;
+        }
+
+        .table > thead {
+            background-color: #e2e8f0 !important;
+            border-bottom: 2px solid #94a3b8 !important;
+        }
+
+        .table > thead th {
+            background-color: #e2e8f0 !important;
+            color: #0f172a !important;
+            padding: 0.8rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            white-space: nowrap;
+        }
+
+        .badge-sppg {
+            background-color: #e6f4ea;
+            color: #137333;
+            border: 1px solid #ceead6;
+            font-weight: 600;
+            font-size: 0.75rem;
+            padding: 0.3em 0.6em;
+            border-radius: 0.375rem;
+        }
+
+        .stat-card-compact {
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            color: #fff;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .stat-card-compact:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card-compact .stat-title {
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.9;
+        }
+
+        .stat-card-compact .stat-value {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-top: 0.2rem;
+        }
+
+        .link-namamaker {
+            color: #0d6efd;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .link-namamaker:hover {
+            color: #0a58ca;
+            text-decoration: underline;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            border-color: #49c5b6;
+            box-shadow: 0 0 0 0.2rem rgba(73, 197, 182, 0.25);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="content-wrapper">
+        <header class="topbar">
+            <div class="d-flex align-items-center gap-3">
+                <a href="dashboard.html" class="btn btn-outline-secondary btn-sm" title="Kembali ke Dashboard">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <div class="fw-bold text-dark">
+                    <i class="bi bi-user-check text-primary me-2"></i>Maker Pembayaran (<code class="small">maker</code>)
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge-sppg" id="userSppgBadge">Semua SPPG</span>
+                <span class="fw-semibold text-secondary small" id="userName">Memuat...</span>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="btnLogout" title="Keluar">
+                    <i class="bi bi-box-arrow-right"></i>
+                </button>
+            </div>
+        </header>
+
+        <main class="container-fluid p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                <div>
+                    <h4 class="fw-bold mb-1 text-dark">Maker Pembayaran</h4>
+                    <p class="text-muted small mb-0">
+                        Kelola Usulan, Maker, &amp; Approval dari tabel <code class="small">maker</code>. Klik <strong>Nama Maker</strong> untuk lihat/lengkapi suplier.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="btnTarikDataMaker" class="btn btn-outline-primary btn-sm px-3 fw-semibold shadow-sm" onclick="tarikDataMaker()">
+                        <i class="bi bi-arrow-repeat me-1"></i> Tarik Data Maker
+                    </button>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4 align-items-stretch">
+                <div class="col-lg-7">
+                    <div class="card h-100 shadow-sm bg-white p-3 border">
+                        <h6 class="fw-bold text-dark mb-3 small">
+                            <i class="bi bi-grid-fill text-primary me-2"></i>Ringkasan Nominal Status
+                        </h6>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <div class="stat-card-compact bg-secondary" onclick="filterByPanel('belum_usulan')" title="Klik untuk filter Belum Diusulkan">
+                                    <div class="stat-title">Belum Diusulkan</div>
+                                    <div class="stat-value" id="panelBelumUsulan">Rp 0</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="stat-card-compact bg-warning text-dark" onclick="filterByPanel('dibuat_usulan')" title="Klik untuk filter Sudah Diusulkan">
+                                    <div class="stat-title">Sudah Diusulkan</div>
+                                    <div class="stat-value" id="panelDiusulkanMaker">Rp 0</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="stat-card-compact bg-primary" onclick="filterByPanel('sudah_maker')" title="Klik untuk filter Sudah Maker">
+                                    <div class="stat-title">Sudah Maker</div>
+                                    <div class="stat-value" id="panelSudahMaker">Rp 0</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="stat-card-compact bg-success" onclick="filterByPanel('sudah_aprove')" title="Klik untuk filter Sudah Aprove">
+                                    <div class="stat-title">Sudah Aprove</div>
+                                    <div class="stat-value" id="panelSudahAprove">Rp 0</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="card h-100 shadow-sm bg-white p-3 border d-flex flex-column align-items-center justify-content-center">
+                        <h6 class="fw-bold text-dark mb-2 small text-center w-100">
+                            <i class="bi bi-pie-chart-fill text-success me-2"></i>Proporsi Status Pembayaran
+                        </h6>
+                        <div style="position: relative; height: 160px; width: 100%; max-width: 320px;">
+                            <canvas id="donutChartStatus"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm bg-white">
+                <div class="card-header bg-white py-3 border-bottom border-light d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button id="btnBukaEksekusi" type="button" class="btn btn-success btn-sm px-3 shadow-sm fw-semibold" onclick="bukaFormEksekusi()" disabled title="Pilih tanggal terlebih dahulu untuk mengaktifkan">
+                            <i class="bi bi-lightning-charge-fill me-1"></i> Eksekusi
+                        </button>
+
+                        <!-- Dropdown Jenis Barang Dinamis -->
+                        <div class="input-group" style="max-width: 215px;">
+                            <span class="input-group-text bg-light small text-muted"><i class="bi bi-tags"></i></span>
+                            <select id="filterJenisBarangSelect" class="form-select form-select-sm bg-light" onchange="terapkanFilter()">
+                                <option value="">Semua Jenis Barang</option>
+                            </select>
+                        </div>
+
+                        <!-- Dropdown Tanggal BAST Dinamis -->
+                        <div class="input-group" style="max-width: 210px;">
+                            <span class="input-group-text bg-light small text-muted"><i class="bi bi-calendar-event"></i></span>
+                            <select id="filterTanggalSelect" class="form-select form-select-sm bg-light" onchange="terapkanFilter()">
+                                <option value="">Semua Tanggal BAST</option>
+                            </select>
+                        </div>
+
+                        <!-- Search Box -->
+                        <div class="input-group" style="max-width: 260px;">
+                            <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" id="filterKeyword" class="form-control border-start-0 bg-light form-control-sm" placeholder="Cari nama maker / BAST / suplier...">
+                        </div>
+
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetFilter()" title="Reset Filter">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>
+                    </div>
+
+                    <div class="text-end">
+                        <span class="text-muted small d-block" id="totalRecordInfo">Memuat data...</span>
+                        <h5 class="fw-bold text-success mb-0" id="totalSumNominal">Rp 0</h5>
+                    </div>
+                </div>
+
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40px;" class="text-center">#</th>
+                                    <th>ID Maker</th>
+                                    <th>ID SPPG</th>
+                                    <th>Tgl BAST</th>
+                                    <th>No. BAST</th>
+                                    <th>Nama Maker</th>
+                                    <th>Kategori Barang</th>
+                                    <th>Nama Suplier</th>
+                                    <th>Bank</th>
+                                    <th>No. Rekening</th>
+                                    <th>Nama di Rekening</th>
+                                    <th class="text-end">Quantity</th>
+                                    <th class="text-end">Jumlah (Rp)</th>
+                                    <th class="text-center">Status Usulan</th>
+                                    <th class="text-center">Status Maker</th>
+                                    <th class="text-center">Status Aprove</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelMaker">
+                                <tr><td colspan="16" class="text-center py-4 text-muted">Memuat data dari database...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL FORM EKSEKUSI -->
+    <div class="modal fade" id="modalEksekusi" tabindex="-1" aria-labelledby="modalEksekusiLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title fw-bold fs-6 text-dark" id="modalEksekusiLabel">
+                        <i class="bi bi-gear-wide-connected me-2 text-primary"></i>Form Eksekusi Data Terfilter
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">
+                        Data yang tampil hanya yang data supliernya sudah lengkap. Beri centang untuk mengeksekusi:
+                    </p>
+
+                    <div class="table-responsive border rounded bg-white mb-3" style="max-height: 270px; overflow-y: auto;">
+                        <table class="table table-sm align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 35px;" class="text-center">
+                                        <input type="checkbox" id="checkAllModal" class="form-check-input" onclick="toggleSelectAllModal(this)">
+                                    </th>
+                                    <th>Tgl BAST</th>
+                                    <th>Nama Maker</th>
+                                    <th>Suplier</th>
+                                    <th class="text-end">Jumlah (Rp)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="listCeklisModal">
+                                <tr><td colspan="5" class="text-center text-muted">Memuat data...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="p-3 bg-light rounded border">
+                        <h6 class="fw-bold small text-secondary mb-3 text-center">
+                            Atur Tanggal &amp; Pilih Aksi Eksekusi Berjenjang untuk Baris Terpilih:
+                        </h6>
+
+                        <div class="row g-2 mb-3 small">
+                            <div class="col-md-4">
+                                <label for="tglEksekusiUsulan" class="form-label fw-semibold mb-1">Tanggal Usulan</label>
+                                <input type="date" id="tglEksekusiUsulan" class="form-control form-control-sm" onchange="updateStatusTombolEksekusi()">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="tglEksekusiMaker" class="form-label fw-semibold mb-1">Tanggal Maker</label>
+                                <input type="date" id="tglEksekusiMaker" class="form-control form-control-sm" onchange="updateStatusTombolEksekusi()">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="tglEksekusiAprove" class="form-label fw-semibold mb-1">Tanggal Aprove</label>
+                                <input type="date" id="tglEksekusiAprove" class="form-control form-control-sm" onchange="updateStatusTombolEksekusi()">
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-center gap-2 flex-wrap">
+                            <button type="button" class="btn btn-warning text-dark fw-semibold btn-sm px-3" id="btnAksiUsulan" onclick="prosesEksekusi('usulan')" disabled>
+                                <i class="bi bi-send me-1"></i> Ajukan Usulan
+                            </button>
+                            <button type="button" class="btn btn-primary fw-semibold btn-sm px-3" id="btnAksiMaker" onclick="prosesEksekusi('maker')" disabled>
+                                <i class="bi bi-check2-circle me-1"></i> Konfirmasi Maker
+                            </button>
+                            <button type="button" class="btn btn-success fw-semibold btn-sm px-3" id="btnAksiAprove" onclick="prosesEksekusi('aprove')" disabled>
+                                <i class="bi bi-shield-check me-1"></i> Approval
+                            </button>
+                        </div>
+                        <div class="form-text text-muted small mt-2 text-center">
+                            * Isi tanggal pada tahap terkait lalu klik tombolnya. Status otomatis terisi mengikuti tanggal.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL VIEW / EDIT SUPLIER DARI KLIK NAMAMAKER -->
+    <div class="modal fade" id="modalDetailMaker" tabindex="-1" aria-labelledby="modalDetailMakerLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-light">
+                    <div>
+                        <h5 class="modal-title fw-bold fs-6 text-dark" id="modalDetailMakerLabel">
+                            <i class="bi bi-building me-2 text-primary"></i>Detail &amp; Informasi Suplier Maker
+                        </h5>
+                        <div class="small text-muted" id="detailMakerSubtitle">-</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="detailModeBanner" class="alert alert-info py-2 px-3 small mb-3"></div>
+
+                    <div class="row g-2 bg-light p-3 rounded border mb-3 small">
+                        <div class="col-md-4">
+                            <span class="text-muted d-block">ID Maker</span>
+                            <span class="fw-bold text-dark font-monospace" id="viewIdMaker">-</span>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted d-block">No. BAST</span>
+                            <span class="fw-bold text-dark font-monospace" id="viewNoBast">-</span>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-muted d-block">Tanggal BAST</span>
+                            <span class="fw-bold text-dark" id="viewTglBast">-</span>
+                        </div>
+                        <div class="col-md-6">
+                            <span class="text-muted d-block">Kategori / Barang</span>
+                            <span class="fw-semibold text-dark" id="viewKategoriBarang">-</span>
+                        </div>
+                        <div class="col-md-3">
+                            <span class="text-muted d-block">Quantity</span>
+                            <span class="fw-bold text-dark" id="viewQuantity">-</span>
+                        </div>
+                        <div class="col-md-3">
+                            <span class="text-muted d-block">Jumlah (Rp)</span>
+                            <span class="fw-bold text-success" id="viewJumlah">-</span>
+                        </div>
+                    </div>
+
+                    <input type="hidden" id="editMakerId">
+                    <div class="row g-3 small">
+                        <div class="col-md-6">
+                            <label for="inputNamaSuplier" class="form-label fw-semibold">Nama Suplier</label>
+                            <input type="text" id="inputNamaSuplier" class="form-control form-control-sm" placeholder="Masukkan nama suplier">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="inputPemilikSuplier" class="form-label fw-semibold">Pemilik Suplier</label>
+                            <input type="text" id="inputPemilikSuplier" class="form-control form-control-sm" placeholder="Masukkan nama pemilik">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="inputNamaBankSuplier" class="form-label fw-semibold">Nama Bank</label>
+                            <input type="text" id="inputNamaBankSuplier" class="form-control form-control-sm" placeholder="Contoh: BCA / BRI">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="inputNomorRekeningSuplier" class="form-label fw-semibold">Nomor Rekening</label>
+                            <input type="text" id="inputNomorRekeningSuplier" class="form-control form-control-sm font-monospace" placeholder="Masukkan nomor rekening">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="inputNamaDiRekeningSuplier" class="form-label fw-semibold">Nama di Rekening</label>
+                            <input type="text" id="inputNamaDiRekeningSuplier" class="form-control form-control-sm" placeholder="Masukkan nama di rekening">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold" id="btnSimpanSuplierMaker" onclick="simpanDataSuplierMaker()">
+                        <i class="bi bi-save me-1"></i> Simpan Data Suplier
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="../js/supabaseClient.js"></script>
+
+    <script>
+        let globalMaker = [];
+        let filteredCurrentData = [];
+        let activePanelFilter = '';
+        let statusDonutChart = null;
+        let currentUserProfile = null;
+        let detailMakerModalInstance = null;
+        let eksekusiModalInstance = null;
+
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatRupiah(angka) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2
+            }).format(Number(angka) || 0);
+        }
+
+        function formatTanggal(dateStr) {
+            if (!dateStr) return '-';
+            const clean = String(dateStr).split('T')[0];
+            const [y, m, d] = clean.split('-');
+            if (!y || !m || !d) return dateStr;
+            return `${d}/${m}/${y}`;
+        }
+
+        function todayJakarta() {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Jakarta',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(new Date());
+            const y = parts.find(p => p.type === 'year').value;
+            const m = parts.find(p => p.type === 'month').value;
+            const d = parts.find(p => p.type === 'day').value;
+            return `${y}-${m}-${d}`;
+        }
+
+        function isSudahUsulan(item) {
+            return String(item.statususulan || '').toLowerCase() === 'sudah diusulkan' || Boolean(item.tanggalusulan);
+        }
+
+        function isSudahMaker(item) {
+            return String(item.statusmaker || '').toLowerCase() === 'sudah maker' || Boolean(item.tanggalmaker);
+        }
+
+        function isSudahAprove(item) {
+            const st = String(item.statusaprove || '').toLowerCase();
+            return st === 'sudah aprove' || st === 'sudah approve' || Boolean(item.tanggalaprove);
+        }
+
+        function isDataSuplierLengkap(item) {
+            const fields = [
+                item.nama_suplier,
+                item.pemilik_suplier,
+                item.namabank_suplier,
+                item.nomorrekening_suplier,
+                item.namadirekening_suplier
+            ];
+            return fields.every(v => String(v ?? '').trim() !== '');
+        }
+
+        async function resolveUserContext(session) {
+            const email = session.user.email || '';
+            const fallbackName = email ? email.split('@')[0] : 'User';
+
+            let role = session.user.user_metadata?.role || session.user.app_metadata?.role || '';
+            let idsppg = session.user.user_metadata?.idsppg || session.user.app_metadata?.idsppg || '';
+            let nama = session.user.user_metadata?.nama || fallbackName;
+
+            try {
+                const { data: petugas } = await _supabase
+                    .from('master_petugas')
+                    .select('nama, idsppg')
+                    .eq('email', email)
+                    .maybeSingle();
+
+                if (petugas) {
+                    nama = petugas.nama || nama;
+                    idsppg = petugas.idsppg || idsppg;
+                }
+            } catch (_) {}
+
+            return {
+                id: session.user.id,
+                email,
+                nama,
+                role: (role || '').toLowerCase(),
+                idsppg: idsppg || ''
+            };
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            detailMakerModalInstance = new bootstrap.Modal(document.getElementById('modalDetailMaker'));
+            eksekusiModalInstance = new bootstrap.Modal(document.getElementById('modalEksekusi'));
+
+            document.getElementById('filterKeyword').addEventListener('input', () => {
+                terapkanFilter();
+            });
+
+            document.getElementById('btnLogout').addEventListener('click', async () => {
+                await _supabase.auth.signOut();
+                window.location.href = '../index.html';
+            });
+
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) {
+                window.location.href = '../index.html';
+                return;
+            }
+
+            currentUserProfile = await resolveUserContext(session);
+            document.getElementById('userName').textContent = currentUserProfile.nama;
+            if (currentUserProfile.idsppg) {
+                document.getElementById('userSppgBadge').textContent = `SPPG: ${currentUserProfile.idsppg}`;
+            }
+
+            await loadDataMaker();
+        });
+
+        async function loadDataMaker() {
+            const tbody = document.getElementById('tabelMaker');
+            let query = _supabase
+                .from('maker')
+                .select('*')
+                .eq('is_deleted', false);
+
+            if (
+                currentUserProfile &&
+                !['superuser', 'plokeuangan'].includes(currentUserProfile.role) &&
+                currentUserProfile.idsppg
+            ) {
+                query = query.eq('idsppg', currentUserProfile.idsppg);
+            }
+
+            const { data, error } = await query;
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="16" class="text-center text-danger py-4">Gagal memuat data maker: ${escapeHtml(error.message)}</td></tr>`;
+                document.getElementById('totalRecordInfo').textContent = 'Error';
+                return;
+            }
+
+            globalMaker = (data || []).slice().sort((a, b) => {
+                const tglA = String(a.tanggalbast || '');
+                const tglB = String(b.tanggalbast || '');
+                if (tglA !== tglB) return tglB.localeCompare(tglA);
+                return String(b.idmaker || '').localeCompare(String(a.idmaker || ''));
+            });
+
+            isiDropdownJenisBarang(globalMaker);
+            isiDropdownTanggal(globalMaker);
+            terapkanFilter();
+        }
+
+        async function tarikDataMaker() {
+            const btn = document.getElementById('btnTarikDataMaker');
+            const sppgFilter = (
+                currentUserProfile &&
+                !['superuser', 'plokeuangan'].includes(currentUserProfile.role) &&
+                currentUserProfile.idsppg
+            ) ? currentUserProfile.idsppg : null;
+
+            btn.disabled = true;
+            const { data, error } = await _supabase.rpc('fn_sync_maker_from_pra_maker', {
+                p_idsppg: sppgFilter,
+                p_dari_tanggalbast: null,
+                p_sampai_tanggalbast: null
+            });
+            btn.disabled = false;
+
+            if (error) {
+                alert('Gagal menarik data ke tabel maker: ' + error.message);
+                return;
+            }
+
+            await loadDataMaker();
+            alert(`Penarikan data ke tabel maker selesai. Baris baru masuk: ${data ?? 0}`);
+        }
+
+        function isiDropdownJenisBarang(dataList) {
+            const selectEl = document.getElementById('filterJenisBarangSelect');
+            const currentValue = selectEl.value;
+            selectEl.innerHTML = '<option value="">Semua Jenis Barang</option>';
+
+            const uniqueJenis = [...new Set(dataList
+                .map(item => String(item.jenisbarang ?? '').trim())
+                .filter(Boolean)
+            )].sort((a, b) => a.localeCompare(b, 'id-ID'));
+
+            uniqueJenis.forEach(jenis => {
+                const opt = document.createElement('option');
+                opt.value = jenis;
+                opt.textContent = jenis;
+                selectEl.appendChild(opt);
+            });
+
+            if ([...selectEl.options].some(o => o.value === currentValue)) {
+                selectEl.value = currentValue;
+            } else {
+                selectEl.value = '';
+            }
+        }
+
+        function isiDropdownTanggal(dataList) {
+            const selectEl = document.getElementById('filterTanggalSelect');
+            const currentValue = selectEl.value;
+            selectEl.innerHTML = '<option value="">Semua Tanggal BAST</option>';
+
+            const uniqueDates = [...new Set(dataList
+                .map(item => item.tanggalbast ? String(item.tanggalbast).split('T')[0] : null)
+                .filter(Boolean)
+            )].sort().reverse();
+
+            uniqueDates.forEach(tgl => {
+                const opt = document.createElement('option');
+                opt.value = tgl;
+                opt.textContent = formatTanggal(tgl);
+                selectEl.appendChild(opt);
+            });
+
+            selectEl.value = currentValue;
+        }
+
+        function filterByPanel(statusType) {
+            activePanelFilter = (activePanelFilter === statusType) ? '' : statusType;
+            terapkanFilter();
+        }
+
+        function terapkanFilter() {
+            const keyword = document.getElementById('filterKeyword').value.toLowerCase().trim();
+            const jenisPilihan = document.getElementById('filterJenisBarangSelect').value;
+            const tglPilihan = document.getElementById('filterTanggalSelect').value;
+            const btnEksekusi = document.getElementById('btnBukaEksekusi');
+
+            if (!tglPilihan) {
+                btnEksekusi.disabled = true;
+                btnEksekusi.title = 'Pilih tanggal BAST terlebih dahulu untuk mengaktifkan tombol eksekusi';
+            } else {
+                btnEksekusi.disabled = false;
+                btnEksekusi.title = 'Klik untuk eksekusi data terfilter';
+            }
+
+            updatePanelStatistik(globalMaker, { keyword, jenisPilihan, tglPilihan });
+
+            filteredCurrentData = globalMaker.filter(item => {
+                const matchKeyword = !keyword || [
+                    item.idmaker,
+                    item.idsppg,
+                    item.nomorbast,
+                    item.namamaker,
+                    item.jenisbarang,
+                    item.kategoribarang,
+                    item.namabarang,
+                    item.nama_suplier,
+                    item.namabank_suplier,
+                    item.nomorrekening_suplier
+                ].join(' ').toLowerCase().includes(keyword);
+
+                const matchJenis = !jenisPilihan ||
+                    String(item.jenisbarang ?? '').trim() === jenisPilihan;
+
+                let matchTanggal = true;
+                if (tglPilihan) {
+                    const itemDate = item.tanggalbast ? String(item.tanggalbast).split('T')[0] : '';
+                    matchTanggal = (itemDate === tglPilihan);
+                }
+
+                let matchPanel = true;
+                const usulan = isSudahUsulan(item);
+                const maker = isSudahMaker(item);
+                const aprove = isSudahAprove(item);
+
+                if (activePanelFilter === 'belum_usulan') {
+                    matchPanel = !usulan;
+                } else if (activePanelFilter === 'dibuat_usulan') {
+                    matchPanel = usulan && !maker;
+                } else if (activePanelFilter === 'sudah_maker') {
+                    matchPanel = maker && !aprove;
+                } else if (activePanelFilter === 'sudah_aprove') {
+                    matchPanel = aprove;
+                }
+
+                return matchKeyword && matchJenis && matchTanggal && matchPanel;
+            });
+
+            renderTabelUtama(filteredCurrentData);
+        }
+
+        function updatePanelStatistik(dataList, filterContext) {
+            const baseList = dataList.filter(item => {
+                const matchKeyword = !filterContext.keyword || [
+                    item.idmaker,
+                    item.idsppg,
+                    item.nomorbast,
+                    item.namamaker,
+                    item.jenisbarang,
+                    item.kategoribarang,
+                    item.namabarang,
+                    item.nama_suplier,
+                    item.namabank_suplier,
+                    item.nomorrekening_suplier
+                ].join(' ').toLowerCase().includes(filterContext.keyword);
+
+                const matchJenis = !filterContext.jenisPilihan ||
+                    String(item.jenisbarang ?? '').trim() === filterContext.jenisPilihan;
+
+                let matchTanggal = true;
+                if (filterContext.tglPilihan) {
+                    const itemDate = item.tanggalbast ? String(item.tanggalbast).split('T')[0] : '';
+                    matchTanggal = (itemDate === filterContext.tglPilihan);
+                }
+                return matchKeyword && matchJenis && matchTanggal;
+            });
+
+            const sumBelumUsulan = baseList
+                .filter(i => !isSudahUsulan(i))
+                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
+
+            const sumDiusulkan = baseList
+                .filter(i => isSudahUsulan(i) && !isSudahMaker(i))
+                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
+
+            const sumMaker = baseList
+                .filter(i => isSudahMaker(i) && !isSudahAprove(i))
+                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
+
+            const sumAprove = baseList
+                .filter(i => isSudahAprove(i))
+                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
+
+            document.getElementById('panelBelumUsulan').textContent = formatRupiah(sumBelumUsulan);
+            document.getElementById('panelDiusulkanMaker').textContent = formatRupiah(sumDiusulkan);
+            document.getElementById('panelSudahMaker').textContent = formatRupiah(sumMaker);
+            document.getElementById('panelSudahAprove').textContent = formatRupiah(sumAprove);
+
+            renderGrafikDonut(sumBelumUsulan, sumDiusulkan, sumMaker, sumAprove);
+        }
+
+        function renderGrafikDonut(belum, usulan, maker, aprove) {
+            const ctx = document.getElementById('donutChartStatus').getContext('2d');
+
+            if (statusDonutChart) {
+                statusDonutChart.destroy();
+            }
+
+            statusDonutChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Belum Diusulkan', 'Sudah Diusulkan', 'Sudah Maker', 'Sudah Aprove'],
+                    datasets: [{
+                        data: [belum, usulan, maker, aprove],
+                        backgroundColor: ['#6c757d', '#ffc107', '#0d6efd', '#198754'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                boxWidth: 12,
+                                font: { size: 10, family: 'Inter' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const val = context.raw || 0;
+                                    return ` ${context.label}: ${formatRupiah(val)}`;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+
+        function resetFilter() {
+            document.getElementById('filterKeyword').value = '';
+            document.getElementById('filterJenisBarangSelect').value = '';
+            document.getElementById('filterTanggalSelect').value = '';
+            activePanelFilter = '';
+            terapkanFilter();
+        }
+
+        function renderTabelUtama(dataList) {
+            const tbody = document.getElementById('tabelMaker');
+            const totalInfo = document.getElementById('totalRecordInfo');
+            const totalSumEl = document.getElementById('totalSumNominal');
+
+            if (!dataList || dataList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="16" class="text-center text-muted py-4">Tidak ada data maker yang sesuai.</td></tr>`;
+                totalInfo.textContent = '0 transaksi';
+                totalSumEl.textContent = 'Rp 0';
+                return;
+            }
+
+            const grandTotal = dataList.reduce((sum, item) => sum + (parseFloat(item.jumlah) || 0), 0);
+
+            totalInfo.textContent = `Menampilkan ${dataList.length} baris`;
+            totalSumEl.textContent = formatRupiah(grandTotal);
+
+            tbody.innerHTML = '';
+            dataList.forEach((item, idx) => {
+                const stUsulan = item.statususulan || (isSudahUsulan(item) ? 'Sudah Diusulkan' : 'Belum Diusulkan');
+                const stMaker = item.statusmaker || (isSudahMaker(item) ? 'Sudah Maker' : 'Belum Maker');
+                const stAprove = item.statusaprove || (isSudahAprove(item) ? 'Sudah Aprove' : 'Belum Aprove');
+
+                const badgeUsulan = isSudahUsulan(item)
+                    ? `<span class="badge bg-warning text-dark">${escapeHtml(stUsulan)}</span>`
+                    : `<span class="badge bg-secondary">${escapeHtml(stUsulan)}</span>`;
+
+                const badgeMaker = isSudahMaker(item)
+                    ? `<span class="badge bg-primary">${escapeHtml(stMaker)}</span>`
+                    : `<span class="badge bg-light text-muted border">${escapeHtml(stMaker)}</span>`;
+
+                const badgeAprove = isSudahAprove(item)
+                    ? `<span class="badge bg-success">${escapeHtml(stAprove)}</span>`
+                    : `<span class="badge bg-light text-muted border">${escapeHtml(stAprove)}</span>`;
+
+                const namaMakerText = item.namamaker ? escapeHtml(item.namamaker) : '-';
+                const linkNamaMaker = `<a href="javascript:void(0)" class="link-namamaker" onclick="bukaDetailMaker('${escapeHtml(item.idmaker)}')">${namaMakerText}</a>`;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="text-center text-secondary">${idx + 1}</td>
+                        <td class="font-monospace fw-semibold">${escapeHtml(item.idmaker || '-')}</td>
+                        <td><span class="badge-sppg">${escapeHtml(item.idsppg || '-')}</span></td>
+                        <td class="small">${formatTanggal(item.tanggalbast)}</td>
+                        <td class="font-monospace small">${escapeHtml(item.nomorbast || '-')}</td>
+                        <td>${linkNamaMaker}</td>
+                        <td class="small">${escapeHtml(item.kategoribarang || '-')}</td>
+                        <td class="fw-semibold text-secondary">${escapeHtml(item.nama_suplier || '-')}</td>
+                        <td class="small">${escapeHtml(item.namabank_suplier || '-')}</td>
+                        <td class="font-monospace small">${escapeHtml(item.nomorrekening_suplier || '-')}</td>
+                        <td class="small">${escapeHtml(item.namadirekening_suplier || '-')}</td>
+                        <td class="text-end fw-semibold">${Number(item.quantity || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td>
+                        <td class="text-end fw-bold text-success">${formatRupiah(item.jumlah)}</td>
+                        <td class="text-center">${badgeUsulan}</td>
+                        <td class="text-center">${badgeMaker}</td>
+                        <td class="text-center">${badgeAprove}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function bukaDetailMaker(idmaker) {
+            const item = globalMaker.find(r => String(r.idmaker) === String(idmaker));
+            if (!item) return;
+
+            const editable = !isDataSuplierLengkap(item);
+
+            document.getElementById('editMakerId').value = item.idmaker || '';
+            document.getElementById('detailMakerSubtitle').textContent = item.namamaker || '-';
+            document.getElementById('viewIdMaker').textContent = item.idmaker || '-';
+            document.getElementById('viewNoBast').textContent = item.nomorbast || '-';
+            document.getElementById('viewTglBast').textContent = formatTanggal(item.tanggalbast);
+            document.getElementById('viewKategoriBarang').textContent =
+                `${item.kategoribarang || '-'} — ${item.namabarang || '-'}`;
+            document.getElementById('viewQuantity').textContent =
+                `${Number(item.quantity || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${item.satuan || ''}`;
+            document.getElementById('viewJumlah').textContent = formatRupiah(item.jumlah);
+
+            const fields = [
+                { id: 'inputNamaSuplier', val: item.nama_suplier || '' },
+                { id: 'inputPemilikSuplier', val: item.pemilik_suplier || '' },
+                { id: 'inputNamaBankSuplier', val: item.namabank_suplier || '' },
+                { id: 'inputNomorRekeningSuplier', val: item.nomorrekening_suplier || '' },
+                { id: 'inputNamaDiRekeningSuplier', val: item.namadirekening_suplier || '' }
+            ];
+
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                el.value = f.val;
+                el.readOnly = !editable;
+                el.classList.toggle('bg-light', !editable);
+            });
+
+            const banner = document.getElementById('detailModeBanner');
+            const btnSimpan = document.getElementById('btnSimpanSuplierMaker');
+
+            if (editable) {
+                banner.className = 'alert alert-warning py-2 px-3 small mb-3';
+                banner.innerHTML = '<i class="bi bi-pencil-square me-1"></i> Data suplier belum lengkap. Silakan lengkapi lalu klik <strong>Simpan Data Suplier</strong>.';
+                btnSimpan.classList.remove('d-none');
+            } else {
+                banner.className = 'alert alert-secondary py-2 px-3 small mb-3';
+                banner.innerHTML = '<i class="bi bi-eye me-1"></i> Data suplier sudah lengkap. Mode <strong>Hanya View</strong>.';
+                btnSimpan.classList.add('d-none');
+            }
+
+            detailMakerModalInstance.show();
+        }
+
+        async function simpanDataSuplierMaker() {
+            const idmaker = document.getElementById('editMakerId').value;
+            if (!idmaker) return;
+
+            const payload = {
+                nama_suplier: document.getElementById('inputNamaSuplier').value.trim() || null,
+                pemilik_suplier: document.getElementById('inputPemilikSuplier').value.trim() || null,
+                namabank_suplier: document.getElementById('inputNamaBankSuplier').value.trim() || null,
+                nomorrekening_suplier: document.getElementById('inputNomorRekeningSuplier').value.trim() || null,
+                namadirekening_suplier: document.getElementById('inputNamaDiRekeningSuplier').value.trim() || null,
+                edit_by: currentUserProfile?.id || null
+            };
+
+            const { error } = await _supabase
+                .from('maker')
+                .update(payload)
+                .eq('idmaker', idmaker);
+
+            if (error) {
+                alert('Gagal menyimpan data suplier: ' + error.message);
+                return;
+            }
+
+            detailMakerModalInstance.hide();
+            await loadDataMaker();
+            alert('Data suplier berhasil disimpan!');
+        }
+
+        function bukaFormEksekusi() {
+            const tglPilihan = document.getElementById('filterTanggalSelect').value;
+            if (!tglPilihan) {
+                alert('Silakan pilih tanggal BAST terlebih dahulu pada filter di atas!');
+                return;
+            }
+
+            const today = todayJakarta();
+            document.getElementById('tglEksekusiUsulan').value = today;
+            document.getElementById('tglEksekusiMaker').value = today;
+            document.getElementById('tglEksekusiAprove').value = today;
+
+            const eligibleRows = (filteredCurrentData || []).filter(item => isDataSuplierLengkap(item));
+
+            document.getElementById('checkAllModal').checked = false;
+            const listCeklisBody = document.getElementById('listCeklisModal');
+            listCeklisBody.innerHTML = '';
+
+            if (eligibleRows.length === 0) {
+                listCeklisBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">Tidak ada data dengan data suplier lengkap untuk dieksekusi.</td></tr>`;
+                updateStatusTombolEksekusi();
+                eksekusiModalInstance.show();
+                return;
+            }
+
+            eligibleRows.forEach(item => {
+                listCeklisBody.innerHTML += `
+                    <tr>
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input row-checkbox-modal"
+                                   value="${escapeHtml(item.idmaker)}"
+                                   data-usulan="${isSudahUsulan(item) ? '1' : '0'}"
+                                   data-maker="${isSudahMaker(item) ? '1' : '0'}"
+                                   data-aprove="${isSudahAprove(item) ? '1' : '0'}"
+                                   onchange="updateStatusTombolEksekusi()">
+                        </td>
+                        <td class="small">${formatTanggal(item.tanggalbast)}</td>
+                        <td class="fw-semibold">${escapeHtml(item.namamaker || '-')}</td>
+                        <td>${escapeHtml(item.nama_suplier || '-')}</td>
+                        <td class="text-end fw-bold text-success">${formatRupiah(item.jumlah)}</td>
+                    </tr>
+                `;
+            });
+
+            updateStatusTombolEksekusi();
+            eksekusiModalInstance.show();
+        }
+
+        function toggleSelectAllModal(masterCheckbox) {
+            const checkboxes = document.querySelectorAll('.row-checkbox-modal');
+            checkboxes.forEach(cb => {
+                cb.checked = masterCheckbox.checked;
+            });
+            updateStatusTombolEksekusi();
+        }
+
+        function updateStatusTombolEksekusi() {
+            const selectedCheckboxes = document.querySelectorAll('.row-checkbox-modal:checked');
+
+            const btnUsulan = document.getElementById('btnAksiUsulan');
+            const btnMaker = document.getElementById('btnAksiMaker');
+            const btnAprove = document.getElementById('btnAksiAprove');
+
+            const tglUsulan = document.getElementById('tglEksekusiUsulan').value;
+            const tglMaker = document.getElementById('tglEksekusiMaker').value;
+            const tglAprove = document.getElementById('tglEksekusiAprove').value;
+
+            if (selectedCheckboxes.length === 0) {
+                btnUsulan.disabled = true;
+                btnMaker.disabled = true;
+                btnAprove.disabled = true;
+                return;
+            }
+
+            let bisaUsulan = Boolean(tglUsulan);
+            let bisaMaker = Boolean(tglMaker);
+            let bisaAprove = Boolean(tglAprove);
+
+            selectedCheckboxes.forEach(cb => {
+                const sudahUsulan = cb.dataset.usulan === '1';
+                const sudahMaker = cb.dataset.maker === '1';
+                const sudahAprove = cb.dataset.aprove === '1';
+
+                if (sudahUsulan) bisaUsulan = false;
+                if (!sudahUsulan || sudahMaker) bisaMaker = false;
+                if (!sudahMaker || sudahAprove) bisaAprove = false;
+            });
+
+            btnUsulan.disabled = !bisaUsulan;
+            btnMaker.disabled = !bisaMaker;
+            btnAprove.disabled = !bisaAprove;
+        }
+
+        async function prosesEksekusi(tahap) {
+            const selectedCheckboxes = document.querySelectorAll('.row-checkbox-modal:checked');
+            if (selectedCheckboxes.length === 0) {
+                alert('Pilih minimal satu data!');
+                return;
+            }
+
+            const idsTerpilih = Array.from(selectedCheckboxes).map(cb => cb.value);
+            const tglUsulan = document.getElementById('tglEksekusiUsulan').value;
+            const tglMaker = document.getElementById('tglEksekusiMaker').value;
+            const tglAprove = document.getElementById('tglEksekusiAprove').value;
+
+            const updatePayload = {
+                edit_by: currentUserProfile?.id || null
+            };
+
+            if (tahap === 'usulan') {
+                if (!tglUsulan) {
+                    alert('Silakan isi Tanggal Usulan terlebih dahulu!');
+                    return;
+                }
+                updatePayload.tanggalusulan = tglUsulan;
+                updatePayload.statususulan = 'Sudah Diusulkan';
+            } else if (tahap === 'maker') {
+                if (!tglMaker) {
+                    alert('Silakan isi Tanggal Maker terlebih dahulu!');
+                    return;
+                }
+                updatePayload.tanggalmaker = tglMaker;
+                updatePayload.statusmaker = 'Sudah Maker';
+            } else if (tahap === 'aprove') {
+                if (!tglAprove) {
+                    alert('Silakan isi Tanggal Aprove terlebih dahulu!');
+                    return;
+                }
+                updatePayload.tanggalaprove = tglAprove;
+                updatePayload.statusaprove = 'Sudah Aprove';
+            }
+
+            const { error } = await _supabase
+                .from('maker')
+                .update(updatePayload)
+                .in('idmaker', idsTerpilih);
+
+            if (error) {
+                alert('Gagal mengeksekusi data: ' + error.message);
+                return;
+            }
+
+            eksekusiModalInstance.hide();
+            await loadDataMaker();
+            alert('Eksekusi berhasil diperbarui!');
+        }
+    </script>
+</body>
+</html>

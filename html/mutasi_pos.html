@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mutasi Pos - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="text-base font-semibold text-slate-800">Keuangan • Mutasi Pos</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-lg"></i></button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50 space-y-6">
+            <!-- SALDO BERJALAN PER POS -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase text-teal-700">Saldo Pos Bahan Baku</div>
+                    <div id="saldoBb" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Termasuk mutasi masuk/keluar pos</p>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase text-blue-700">Saldo Pos Operasional</div>
+                    <div id="saldoOp" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Termasuk mutasi masuk/keluar pos</p>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <div class="text-xs font-bold uppercase text-amber-700">Saldo Pos Insentif SPPG</div>
+                    <div id="saldoIns" class="text-xl font-extrabold text-slate-800 mt-1">Rp 0</div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Termasuk mutasi masuk/keluar pos</p>
+                </div>
+            </div>
+
+            <!-- FORM INPUT MUTASI POS -->
+            <div id="cardFormMutasi" class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="mb-5">
+                    <h2 class="text-lg font-bold text-slate-800">Input Mutasi Antar Pos (MP_XXX)</h2>
+                    <p id="subtitleMutasi" class="text-xs text-slate-500">Pindahkan alokasi dana antar pos anggaran tanpa mengubah total kas/bank SPPG.</p>
+                </div>
+
+                <form id="formMutasiPos" class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">SPPG (idsppg) *</label>
+                            <select id="mp_idsppg" required onchange="hitungSaldoPos()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="">Memuat SPPG...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Mutasi *</label>
+                            <input type="date" id="mp_tanggal" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Mutasi *</label>
+                            <select id="mp_jenis_mutasi" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="PINJAM_ANTAR_POS" selected>PINJAM_ANTAR_POS</option>
+                                <option value="KEMBALI_ANTAR_POS">KEMBALI_ANTAR_POS</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal Mutasi (Rp) *</label>
+                            <input type="number" id="mp_nominal" required min="0.01" step="0.01" placeholder="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Dari Pos (Pos Asal) *</label>
+                            <select id="mp_pos_asal" required onchange="validasiPosBeda()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="Bahan Baku">Bahan Baku</option>
+                                <option value="Operasional" selected>Operasional</option>
+                                <option value="Insentif SPPG">Insentif SPPG</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Ke Pos (Pos Tujuan) *</label>
+                            <select id="mp_pos_tujuan" required onchange="validasiPosBeda()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option value="Bahan Baku" selected>Bahan Baku</option>
+                                <option value="Operasional">Operasional</option>
+                                <option value="Insentif SPPG">Insentif SPPG</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Metode & Akun Kas *</label>
+                            <div class="flex gap-2">
+                                <select id="mp_metode_kas" onchange="onMetodeMpChange()" class="w-28 px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                    <option value="BANK" selected>BANK</option>
+                                    <option value="TUNAI">TUNAI</option>
+                                </select>
+                                <input type="text" id="mp_nama_akun" required value="Mandiri" placeholder="Bank / Kas" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-4">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Uraian / Alasan Mutasi *</label>
+                            <input type="text" id="mp_uraian" required placeholder="Contoh: Dana Bahan Baku kurang, meminjam dana dari POS Operasional" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+
+                    <p id="hintPosSama" class="text-xs text-rose-600 font-semibold hidden">Pos Asal dan Pos Tujuan tidak boleh sama.</p>
+
+                    <div class="flex justify-end gap-3 pt-2">
+                        <button type="button" onclick="resetFormMutasi()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Reset</button>
+                        <button type="submit" id="btnSimpanMutasi" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-right-left"></i> Simpan Mutasi Pos
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- TABEL RIWAYAT MUTASI POS -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">Riwayat Mutasi Pos</h3>
+                        <p class="text-xs text-slate-500">Daftar perpindahan saldo antar pos dengan kode MP_XXX.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="cariMutasi" oninput="renderRiwayatMutasi()" placeholder="Cari ID MP / Pos / Uraian..." class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm">
+                        <button type="button" onclick="loadSemuaDataMutasi()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+                            <i class="fa-solid fa-rotate-right"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th class="p-3">ID Mutasi</th>
+                                <th class="p-3">Tanggal</th>
+                                <th class="p-3">SPPG</th>
+                                <th class="p-3">Jenis</th>
+                                <th class="p-3">Dari Pos</th>
+                                <th class="p-3">Ke Pos</th>
+                                <th class="p-3">Akun</th>
+                                <th class="p-3">Uraian</th>
+                                <th class="p-3 text-right">Nominal</th>
+                                <th class="p-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="riwayatMutasiBody" class="text-sm text-slate-700 divide-y divide-slate-100">
+                            <tr><td colspan="10" class="p-4 text-center text-slate-400">Memuat riwayat mutasi pos...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        let currentProfil = null;
+        let izinHalaman = { can_view: true, can_add: true, can_edit: true, can_delete: false };
+        let SEMUA_TRANSAKSI = [];
+        let LIST_MUTASI = [];
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function rupiah(n) {
+            const val = Number(n || 0);
+            const hasDecimal = Math.abs(val % 1) > 0.000001;
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: hasDecimal ? 2 : 0,
+                maximumFractionDigits: hasDecimal ? 2 : 0
+            }).format(val);
+        }
+        function num(v) {
+            return Number(v || 0) || 0;
+        }
+        function todayID() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function onMetodeMpChange() {
+            const metode = document.getElementById('mp_metode_kas').value;
+            const akunEl = document.getElementById('mp_nama_akun');
+            if (metode === 'TUNAI') {
+                akunEl.value = 'Kas Tunai';
+            } else if (akunEl.value === 'Kas Tunai') {
+                akunEl.value = 'Mandiri';
+            }
+        }
+
+        function validasiPosBeda() {
+            const asal = document.getElementById('mp_pos_asal').value;
+            const tujuan = document.getElementById('mp_pos_tujuan').value;
+            const hint = document.getElementById('hintPosSama');
+            const sama = asal && tujuan && asal === tujuan;
+            hint.classList.toggle('hidden', !sama);
+            return !sama;
+        }
+
+        function resetFormMutasi() {
+            document.getElementById('formMutasiPos').reset();
+            document.getElementById('mp_tanggal').value = todayID();
+            document.getElementById('mp_jenis_mutasi').value = 'PINJAM_ANTAR_POS';
+            document.getElementById('mp_pos_asal').value = 'Operasional';
+            document.getElementById('mp_pos_tujuan').value = 'Bahan Baku';
+            document.getElementById('mp_metode_kas').value = 'BANK';
+            document.getElementById('mp_nama_akun').value = 'Mandiri';
+            if (currentProfil && harusFilterSppg(currentProfil)) {
+                document.getElementById('mp_idsppg').value = getMyIdSppg(currentProfil);
+            }
+            validasiPosBeda();
+            hitungSaldoPos();
+        }
+
+        async function loadPilihanSppgMutasi(profil) {
+            const sel = document.getElementById('mp_idsppg');
+            const { data, error } = await _supabase.rpc('list_master_sppg');
+            if (error) {
+                sel.innerHTML = `<option value="">Gagal memuat SPPG</option>`;
+                return;
+            }
+            const list = filterListSppg(profil, data || []);
+            if (!list.length) {
+                sel.innerHTML = `<option value="">Tidak ada SPPG tersedia</option>`;
+                return;
+            }
+            sel.innerHTML = list.map(s => `<option value="${escapeHtml(s.idsppg)}">${escapeHtml(s.idsppg)} - ${escapeHtml(s.namasppg || '')}</option>`).join('');
+
+            if (harusFilterSppg(profil)) {
+                sel.value = getMyIdSppg(profil);
+                sel.disabled = true;
+            } else {
+                sel.disabled = false;
+            }
+        }
+
+function hitungSaldoPos() {
+            const dipilih = document.getElementById('mp_idsppg').value;
+            const saldo = {
+                'Bahan Baku': 0,
+                'Operasional': 0,
+                'Insentif SPPG': 0
+            };
+
+            SEMUA_TRANSAKSI.forEach(r => {
+                if (dipilih && String(r.idsppg || '').trim() !== dipilih) return;
+                const jenis = String(r.jenis_transaksi || '').toUpperCase().trim();
+                const pos = String(r.jenis_pos || '').trim();
+                const nominal = num(r.nominal);
+                const uraian = String(r.uraian || '');
+                if (!saldo.hasOwnProperty(pos)) return;
+
+                if (jenis === 'SALDO_AWAL' || jenis === 'PEMASUKAN') {
+                    saldo[pos] += nominal;
+                } else if (jenis === 'PENGELUARAN') {
+                    saldo[pos] -= nominal;
+                } else if (jenis === 'MUTASI_POS') {
+                    if (uraian.includes('] Mutasi ke ')) {
+                        saldo[pos] -= nominal;
+                    } else if (uraian.includes('] Mutasi dari ')) {
+                        saldo[pos] += nominal;
+                    }
+                }
+            });
+
+            document.getElementById('saldoBb').textContent = rupiah(saldo['Bahan Baku']);
+            document.getElementById('saldoOp').textContent = rupiah(saldo['Operasional']);
+            document.getElementById('saldoIns').textContent = rupiah(saldo['Insentif SPPG']);
+        }
+
+        async function hapusMutasiPos(idMutasi, labelInfo) {
+            if (!izinHalaman.can_delete) {
+                alert('Kamu tidak punya izin Hapus data.');
+                return;
+            }
+            if (!idMutasi) return;
+
+            const yakin = confirm(`Yakin ingin menghapus mutasi pos (${labelInfo})?\nCatatan mutasi dan pasangan transaksi pos akan ditandai terhapus (soft delete).`);
+            if (!yakin) return;
+
+            const { error } = await _supabase.rpc('fn_hapus_mutasi_pos', {
+                p_idmutasi: idMutasi
+            });
+
+            if (error) {
+                alert('Gagal menghapus mutasi pos: ' + error.message);
+                return;
+            }
+
+            alert('Mutasi pos berhasil dihapus.');
+            await loadSemuaDataMutasi();
+        }
+
+        function renderRiwayatMutasi() {
+            const tbody = document.getElementById('riwayatMutasiBody');
+            const q = (document.getElementById('cariMutasi').value || '').trim().toLowerCase();
+
+            const list = LIST_MUTASI.filter(r => {
+                if (!q) return true;
+                const kodeMp = r.idmutasipos || r.idmutasi || '';
+                const ket = r.uraian || r.keterangan || '';
+                return String(kodeMp).toLowerCase().includes(q) ||
+                       String(r.jenis_mutasi || '').toLowerCase().includes(q) ||
+                       String(r.pos_asal || '').toLowerCase().includes(q) ||
+                       String(r.pos_tujuan || '').toLowerCase().includes(q) ||
+                       String(ket).toLowerCase().includes(q);
+            });
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400">Belum ada data mutasi pos.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(r => {
+                const idMp = String(r.idmutasipos || r.idmutasi || '');
+                const uraianText = r.uraian || r.keterangan || '-';
+                const labelInfo = `${idMp} • ${r.pos_asal} → ${r.pos_tujuan} • ${rupiah(r.nominal)}`;
+                const tombolHapus = izinHalaman.can_delete
+                    ? `<button type="button" onclick="hapusMutasiPos('${escapeHtml(idMp)}', '${escapeHtml(labelInfo)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-lg text-xs font-semibold transition" title="Hapus Mutasi"><i class="fa-solid fa-trash"></i> Hapus</button>`
+                    : `<span class="text-xs text-slate-400">-</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-3 font-mono text-xs font-semibold text-blue-700">${escapeHtml(idMp || '-')}</td>
+                        <td class="p-3 whitespace-nowrap">${escapeHtml(r.tanggal || '-')}</td>
+                        <td class="p-3 font-mono text-xs">${escapeHtml(r.idsppg || '-')}</td>
+                        <td class="p-3 font-mono text-[11px] text-slate-600">${escapeHtml(r.jenis_mutasi || '-')}</td>
+                        <td class="p-3 text-xs font-semibold text-rose-600">${escapeHtml(r.pos_asal || '-')}</td>
+                        <td class="p-3 text-xs font-semibold text-emerald-600">${escapeHtml(r.pos_tujuan || '-')}</td>
+                        <td class="p-3 text-xs">${escapeHtml(r.nama_akun || '-')} <span class="text-slate-400">(${escapeHtml(r.metode_kas || 'BANK')})</span></td>
+                        <td class="p-3 text-xs">${escapeHtml(uraianText)}</td>
+                        <td class="p-3 text-right font-semibold">${rupiah(r.nominal)}</td>
+                        <td class="p-3 text-center whitespace-nowrap">${tombolHapus}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadSemuaDataMutasi() {
+            const tbody = document.getElementById('riwayatMutasiBody');
+            tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400">Memuat data mutasi pos...</td></tr>`;
+
+            const [trxRes, mpRes] = await Promise.all([
+                _supabase.from('master_transaksi').select('*').eq('is_deleted', false),
+                _supabase.from('mutasi_pos').select('*').eq('is_deleted', false).order('created_at', { ascending: false })
+            ]);
+
+            if (trxRes.error) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-red-500">Gagal memuat transaksi: ${escapeHtml(trxRes.error.message)}</td></tr>`;
+                return;
+            }
+            if (mpRes.error) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-red-500">Gagal memuat mutasi pos: ${escapeHtml(mpRes.error.message)}</td></tr>`;
+                return;
+            }
+
+            SEMUA_TRANSAKSI = filterListSppg(currentProfil, trxRes.data || []);
+            LIST_MUTASI = filterListSppg(currentProfil, mpRes.data || []);
+
+            hitungSaldoPos();
+            renderRiwayatMutasi();
+        }
+
+        document.getElementById('formMutasiPos').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!izinHalaman.can_add) {
+                alert('Kamu tidak punya izin Tambah data.');
+                return;
+            }
+
+            const idsppg = paksaIdSppgSimpan(currentProfil, document.getElementById('mp_idsppg').value);
+            const posAsal = document.getElementById('mp_pos_asal').value;
+            const posTujuan = document.getElementById('mp_pos_tujuan').value;
+            const jenisMutasi = document.getElementById('mp_jenis_mutasi').value;
+            const nominal = num(document.getElementById('mp_nominal').value);
+
+            if (!idsppg) {
+                alert('SPPG wajib dipilih.');
+                return;
+            }
+            if (!validasiPosBeda()) {
+                alert('Pos Asal dan Pos Tujuan tidak boleh sama.');
+                return;
+            }
+            if (nominal <= 0) {
+                alert('Nominal mutasi harus lebih dari 0.');
+                return;
+            }
+
+            const { data: sessionData } = await _supabase.auth.getUser();
+            const userId = sessionData?.user?.id || null;
+
+            const { data: idMpBaru, error } = await _supabase.rpc('fn_simpan_mutasi_pos', {
+                p_idsppg: idsppg,
+                p_tanggal: document.getElementById('mp_tanggal').value,
+                p_pos_asal: posAsal,
+                p_pos_tujuan: posTujuan,
+                p_metode_kas: document.getElementById('mp_metode_kas').value,
+                p_nama_akun: document.getElementById('mp_nama_akun').value.trim(),
+                p_nominal: nominal,
+                p_uraian: document.getElementById('mp_uraian').value.trim(),
+                p_user_id: userId,
+                p_jenis_mutasi: jenisMutasi
+            });
+
+            if (error) {
+                alert('Gagal menyimpan mutasi pos: ' + error.message);
+                return;
+            }
+
+            alert(`Mutasi pos berhasil disimpan (${idMpBaru || 'MP_XXX'})!`);
+            resetFormMutasi();
+            await loadSemuaDataMutasi();
+        });
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('keuangan_mutasi_pos');
+            if (!auth) return;
+            currentProfil = auth.profil;
+            izinHalaman = auth.izinHalaman || izinHalaman;
+
+            document.getElementById('userName').textContent = currentProfil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (currentProfil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(currentProfil.role);
+
+            if (harusFilterSppg(currentProfil)) {
+                document.getElementById('subtitleMutasi').textContent =
+                    `SPPG Aktif: ${getMyIdSppg(currentProfil)} • Pindahkan alokasi dana antar pos anggaran tanpa mengubah total kas/bank SPPG.`;
+            }
+
+            if (!izinHalaman.can_add) {
+                document.getElementById('cardFormMutasi').style.display = 'none';
+            }
+
+            if (currentProfil.role === 'superuser') {
+                const { data } = await _supabase.rpc('list_semua_user');
+                const count = (data || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+
+            document.getElementById('mp_tanggal').value = todayID();
+            await loadPilihanSppgMutasi(currentProfil);
+            await loadSemuaDataMutasi();
+        }
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

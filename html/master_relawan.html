@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Relawan - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR: dirender instan dari js/sidebar.js V4, tanpa kedip -->
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="text-base font-semibold text-slate-800">Master Relawan</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-lg"></i></button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50">
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Daftar Data Relawan</h2>
+                        <p id="subtitleRelawan" class="text-xs text-slate-500">Klik pada nama relawan untuk melihat detail lengkap dan melakukan perubahan data.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="btnBulkDelete" onclick="bulkDeleteRelawan()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition items-center gap-2 shadow-sm"><i class="fa-solid fa-trash-can"></i> Hapus Terpilih (<span id="selectedCount">0</span>)</button>
+                        <button type="button" id="btnTambahRelawan" onclick="openAddModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-2 shadow-sm"><i class="fa-solid fa-plus"></i> Tambah Relawan</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mb-5 p-4 bg-slate-50 border border-slate-200/80 rounded-xl items-end">
+                    <div id="filterSppgWrapper" class="hidden md:col-span-3">
+                        <label for="filterSppg" class="block text-xs font-semibold text-slate-600 mb-1">Filter ID SPPG</label>
+                        <select id="filterSppg" onchange="applyFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                            <option value="ALL">Semua SPPG (Semua Data)</option>
+                        </select>
+                    </div>
+                    <div id="searchRelawanWrapper" class="md:col-span-9">
+                        <label for="searchRelawan" class="block text-xs font-semibold text-slate-600 mb-1">Cari Nama Relawan</label>
+                        <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="text" id="searchRelawan" oninput="applyFilters()" placeholder="Ketik nama relawan..." class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="filterStatus" class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                        <select id="filterStatus" onchange="applyFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                            <option value="">Semua Status</option>
+                            <option value="Aktif">Aktif</option>
+                            <option value="Tidak Aktif">Tidak Aktif</option>
+                            <option value="Nonaktif">Nonaktif</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-1"><button type="button" onclick="resetFilters()" title="Reset Pencarian & Filter" class="w-full py-2 px-3 bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-800 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-rotate-left"></i></button></div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th id="thCheckbox" class="p-3 w-10 text-center"><input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"></th>
+                                <th class="p-3">No</th>
+                                <th class="p-3">ID SPPG</th>
+                                <th class="p-3">Nama Relawan</th>
+                                <th class="p-3">Jabatan</th>
+                                <th class="p-3">No. Telp</th>
+                                <th class="p-3 text-right text-amber-700">Salary</th>
+                                <th class="p-3 text-center text-teal-700">TMT</th>
+                                <th class="p-3 text-center text-indigo-700">TST</th>
+                                <th class="p-3 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="relawanTableBody" class="text-sm text-slate-700 divide-y divide-slate-100">
+                            <tr><td colspan="10" class="p-4 text-center text-slate-400">Memuat data dari database...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL FORM TAMBAH / EDIT -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl overflow-hidden my-8">
+            <div class="px-6 py-4 bg-[#49c5b6] text-white flex justify-between items-center">
+                <h3 id="modalTitle" class="font-bold text-base">Form Data Relawan</h3>
+                <button type="button" onclick="closeModal()" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="editForm" class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <input type="hidden" id="edit_idrelawan">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ID SPPG (idsppg) *</label>
+                        <input type="text" id="edit_idsppg" required placeholder="Contoh: VVJW3C8J" list="listSppg" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                        <datalist id="listSppg"></datalist>
+                    </div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Nama Relawan *</label><input type="text" id="edit_nama" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Jabatan</label><input type="text" id="edit_jabatan" placeholder="Contoh: Relawan Dapur / Distribusi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">NIK</label><input type="text" id="edit_nik" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Pendidikan Terakhir</label>
+                        <input type="text" id="edit_pendidikan_terakhir" list="listPendidikan" placeholder="Contoh: SMA/SMK, D3, S1" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                        <datalist id="listPendidikan">
+                            <option value="SD/MI"></option>
+                            <option value="SMP/MTs"></option>
+                            <option value="SMA/SMK/MA"></option>
+                            <option value="D1"></option>
+                            <option value="D2"></option>
+                            <option value="D3"></option>
+                            <option value="S1/D4"></option>
+                            <option value="S2"></option>
+                        </datalist>
+                    </div>
+                    <div class="md:col-span-2"><label class="block text-xs font-semibold text-slate-600 mb-1">Alamat</label><textarea id="edit_alamat" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></textarea></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">RT</label><input type="text" id="edit_rt" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">RW</label><input type="text" id="edit_rw" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Desa</label><input type="text" id="edit_desa" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label><input type="text" id="edit_kecamatan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kabupaten</label><input type="text" id="edit_kabupaten" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Propinsi</label><input type="text" id="edit_propinsi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. Telepon</label><input type="text" id="edit_notelp" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Email</label><input type="email" id="edit_email" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-700 mb-1">Salary (Rp)</label>
+                        <input type="number" step="0.01" min="0" id="edit_salary" value="0" oninput="onSalaryInput()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-amber-700 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Update Salary</label>
+                        <input type="date" id="edit_tanggalupdatesalary" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">TMT (Tanggal Mulai Tugas)</label>
+                        <input type="date" id="edit_tmt" onchange="updateStatusOtomatis()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">TST (Tanggal Selesai Tugas)</label>
+                        <input type="date" id="edit_tst" onchange="updateStatusOtomatis()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Status <span class="text-[11px] font-normal text-slate-400">(Otomatis dari TMT &amp; TST)</span></label>
+                        <input type="text" id="edit_status" readonly value="Tidak Aktif" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-700 font-semibold cursor-not-allowed">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 mt-6">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Batal</button>
+                    <button type="submit" id="btnSubmitForm" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        let allRelawanData = [];
+        let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
+        let currentProfil = null;
+        let initialSalaryForEdit = 0;
+
+        function normSppg(val) { return String(val ?? '').trim().toUpperCase(); }
+        function isSuperuser(profil) { return String(profil?.role || '').toLowerCase() === 'superuser'; }
+        const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(v)||0);
+        const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
+        const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+
+        function hitungStatusOtomatis(tmt, tst) {
+            const hasTmt = Boolean(String(tmt || '').trim());
+            const hasTst = Boolean(String(tst || '').trim());
+            return (hasTmt && !hasTst) ? 'Aktif' : 'Tidak Aktif';
+        }
+
+        function updateStatusOtomatis() {
+            const tmt = document.getElementById('edit_tmt').value;
+            const tst = document.getElementById('edit_tst').value;
+            const statusEl = document.getElementById('edit_status');
+            const st = hitungStatusOtomatis(tmt, tst);
+            statusEl.value = st;
+            statusEl.classList.toggle('text-emerald-700', st === 'Aktif');
+            statusEl.classList.toggle('bg-emerald-50', st === 'Aktif');
+            statusEl.classList.toggle('text-slate-600', st !== 'Aktif');
+            statusEl.classList.toggle('bg-slate-100', st !== 'Aktif');
+        }
+
+        function onSalaryInput() {
+            const val = parseFloat(document.getElementById('edit_salary').value) || 0;
+            const tglEl = document.getElementById('edit_tanggalupdatesalary');
+            if (val > 0 && !tglEl.value) {
+                tglEl.value = todayJkt();
+            } else if (val !== initialSalaryForEdit && val > 0) {
+                tglEl.value = todayJkt();
+            }
+        }
+
+        function setFormDisabled(st){
+            document.querySelectorAll('#editForm input, #editForm textarea, #editForm select').forEach(i=>{
+                if (i.id === 'edit_status') { i.disabled = true; return; }
+                if (i.id !== 'edit_idrelawan' && i.id !== 'edit_idsppg') i.disabled = st;
+            });
+        }
+
+        async function initSppgFilterForSuperuser(profil, fallbackRows = []) {
+            const wrapper = document.getElementById('filterSppgWrapper');
+            const select = document.getElementById('filterSppg');
+            const searchWrap = document.getElementById('searchRelawanWrapper');
+            if (!wrapper || !select) return;
+
+            if (!isSuperuser(profil)) {
+                wrapper.classList.add('hidden');
+                if (searchWrap) {
+                    searchWrap.classList.remove('md:col-span-6');
+                    searchWrap.classList.add('md:col-span-9');
+                }
+                select.value = 'ALL';
+                return;
+            }
+
+            if (searchWrap) {
+                searchWrap.classList.remove('md:col-span-9');
+                searchWrap.classList.add('md:col-span-6');
+            }
+
+            const prevSelected = select.value || 'ALL';
+            const opsiMap = new Map();
+
+            try {
+                const { data: sppgMaster } = await _supabase.rpc('list_master_sppg');
+                (sppgMaster || []).forEach(s => {
+                    const kode = String(s.idsppg || s.id_sppg || '').trim();
+                    if (!kode) return;
+                    const nama = String(s.namasppg || s.nama_sppg || '').trim();
+                    opsiMap.set(normSppg(kode), {
+                        value: kode,
+                        label: nama ? `${kode} - ${nama}` : kode
+                    });
+                });
+            } catch (_) {}
+
+            (fallbackRows || []).forEach(r => {
+                const kode = String(r.idsppg || '').trim();
+                if (!kode) return;
+                const key = normSppg(kode);
+                if (!opsiMap.has(key)) {
+                    opsiMap.set(key, { value: kode, label: kode });
+                }
+            });
+
+            const sortedOptions = Array.from(opsiMap.values()).sort((a, b) =>
+                a.label.localeCompare(b.label, 'id', { numeric: true, sensitivity: 'base' })
+            );
+
+            select.innerHTML = `<option value="ALL">Semua SPPG (Semua Data)</option>` + sortedOptions
+                .map(opt => `<option value="${opt.value}">${opt.label}</option>`)
+                .join('');
+
+            const hasPrev = Array.from(select.options).some(o => normSppg(o.value) === normSppg(prevSelected));
+            select.value = hasPrev ? prevSelected : 'ALL';
+            wrapper.classList.remove('hidden');
+        }
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('master_relawan');
+            if (!auth) return;
+            currentProfil = auth.profil;
+            izinHalaman = auth.izinHalaman;
+            const profil = currentProfil;
+
+            document.getElementById('userName').textContent = profil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (profil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(profil.role);
+
+            setSubtitleSppg(profil, 'subtitleRelawan', 'Menampilkan relawan SPPG Anda');
+
+            if(!izinHalaman.can_delete) document.getElementById('thCheckbox').style.display='none';
+            if(!izinHalaman.can_add) document.getElementById('btnTambahRelawan').style.display='none';
+
+            if(profil.role==='superuser'){
+                const { data: menunggu } = await _supabase.rpc('list_semua_user');
+                const count = (menunggu || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+            await initSppgFilterForSuperuser(profil);
+            fetchRelawanData();
+            isiDatalistSppg(profil, 'listSppg');
+        }
+
+        async function fetchRelawanData() {
+            const tbody = document.getElementById('relawanTableBody');
+            document.getElementById('selectAllCheckbox').checked = false; updateBulkDeleteButton();
+            const { data, error } = await _supabase.rpc('list_master_relawan');
+            if (error) { tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-red-500">Gagal memuat data: ${error.message}</td></tr>`; return; }
+            allRelawanData = filterListSppg(currentProfil, data);
+            if (isSuperuser(currentProfil)) {
+                await initSppgFilterForSuperuser(currentProfil, allRelawanData);
+            }
+            applyFilters();
+        }
+
+        function applyFilters(){
+            const selectedSppg = isSuperuser(currentProfil)
+                ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
+                : 'ALL';
+            const q = document.getElementById('searchRelawan').value.trim().toLowerCase();
+            const st = document.getElementById('filterStatus').value;
+            const filtered = allRelawanData.filter(item=>{
+                if (isSuperuser(currentProfil) && selectedSppg && selectedSppg !== 'ALL') {
+                    if (normSppg(item.idsppg) !== selectedSppg) return false;
+                }
+                const matchName = !q
+                    || (item.nama || '').toLowerCase().includes(q)
+                    || (item.idsppg || '').toLowerCase().includes(q);
+                const statusRow = item.status || hitungStatusOtomatis(item.tmt, item.tst);
+                const matchStatus = !st || statusRow === st || (st === 'Tidak Aktif' && statusRow === 'Nonaktif') || (st === 'Nonaktif' && statusRow === 'Tidak Aktif');
+                return matchName && matchStatus;
+            });
+            renderTable(filtered);
+        }
+
+        function resetFilters(){
+            const selSppg = document.getElementById('filterSppg');
+            if (selSppg) selSppg.value = 'ALL';
+            document.getElementById('searchRelawan').value='';
+            document.getElementById('filterStatus').value='';
+            applyFilters();
+        }
+
+        function renderTable(dataList) {
+            const tbody = document.getElementById('relawanTableBody');
+            document.getElementById('selectAllCheckbox').checked = false;
+            if (!dataList || dataList.length === 0) { tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-400">Tidak ada data relawan yang sesuai dengan filter.</td></tr>`; updateBulkDeleteButton(); return; }
+            tbody.innerHTML = '';
+            dataList.forEach((item, index) => {
+                const cb = izinHalaman.can_delete ? `<td class="p-3 text-center"><input type="checkbox" value="${item.idrelawan}" onchange="updateBulkDeleteButton()" class="row-checkbox w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"></td>` : `<td style="display:none"></td>`;
+                const statusTampil = item.status || hitungStatusOtomatis(item.tmt, item.tst);
+                const isAktif = statusTampil === 'Aktif';
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    ${cb}
+                    <td class="p-3 text-slate-500">${index + 1}</td>
+                    <td class="p-3 text-slate-600 font-mono text-xs">${item.idsppg || '-'}</td>
+                    <td class="p-3"><button type="button" onclick="openEditModal('${item.idrelawan}')" class="text-blue-600 font-semibold hover:underline text-left">${item.nama || '-'}</button></td>
+                    <td class="p-3 text-slate-600">${item.jabatan || '-'}</td>
+                    <td class="p-3 text-slate-600">${item.notelp || '-'}</td>
+                    <td class="p-3 text-right font-semibold text-amber-700">${fmtRp(item.salary)}</td>
+                    <td class="p-3 text-center text-xs font-medium text-teal-700">${fmtTgl(item.tmt)}</td>
+                    <td class="p-3 text-center text-xs font-medium text-indigo-700">${fmtTgl(item.tst)}</td>
+                    <td class="p-3 text-center"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isAktif ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${statusTampil}</span></td>`;
+                tbody.appendChild(tr);
+            });
+            updateBulkDeleteButton();
+        }
+
+        function toggleSelectAll(source) { document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = source.checked); updateBulkDeleteButton(); }
+        function updateBulkDeleteButton() {
+            if(!izinHalaman.can_delete) return;
+            const checked = document.querySelectorAll('.row-checkbox:checked');
+            const total = document.querySelectorAll('.row-checkbox');
+            document.getElementById('selectedCount').textContent = checked.length;
+            const btn = document.getElementById('btnBulkDelete');
+            if (checked.length > 0) btn.classList.remove('hidden'); else btn.classList.add('hidden');
+            document.getElementById('selectAllCheckbox').checked = total.length > 0 && checked.length === total.length;
+        }
+
+        async function bulkDeleteRelawan() {
+            if(!izinHalaman.can_delete){ alert('Kamu tidak punya izin Hapus.'); return; }
+            const checked = document.querySelectorAll('.row-checkbox:checked');
+            if (checked.length === 0) return;
+            const ids = Array.from(checked).map(cb => cb.value);
+            if (!confirm(`Yakin hapus ${ids.length} relawan terpilih?`)) return;
+            const { error } = await _supabase.rpc('bulk_delete_master_relawan', { p_ids: ids });
+            if (error) { alert('Gagal hapus: ' + error.message); return; }
+            alert(`${ids.length} relawan berhasil dihapus!`); fetchRelawanData();
+        }
+
+        function openAddModal() {
+            if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+            document.getElementById('editForm').reset();
+            document.getElementById('edit_idrelawan').value = '';
+            document.getElementById('edit_pendidikan_terakhir').value = '';
+            document.getElementById('edit_salary').value = '0';
+            document.getElementById('edit_tanggalupdatesalary').value = '';
+            initialSalaryForEdit = 0;
+            updateStatusOtomatis();
+            setFormDisabled(false);
+            kunciInputIdSppg(currentProfil, 'edit_idsppg');
+            if (isSuperuser(currentProfil)) {
+                const selectedSppg = document.getElementById('filterSppg')?.value;
+                if (selectedSppg && normSppg(selectedSppg) !== 'ALL') {
+                    document.getElementById('edit_idsppg').value = selectedSppg;
+                }
+            }
+            document.getElementById('btnSubmitForm').style.display='inline-block';
+            document.getElementById('btnSubmitForm').textContent='Simpan';
+            document.getElementById('modalTitle').textContent = 'Tambah Data Relawan Baru';
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        async function openEditModal(idrelawan) {
+            const { data, error } = await _supabase.rpc('get_master_relawan_by_id', { p_id: String(idrelawan) });
+            if (error || !data) { alert('Gagal mengambil detail data.'); return; }
+            const d = Array.isArray(data) ? data[0] : data;
+            if (!d) { alert('Data tidak ditemukan.'); return; }
+            if (!bolehBukaDetailSppg(currentProfil, d)) {
+                alert('Kamu hanya bisa melihat relawan SPPG Anda sendiri (' + getMyIdSppg(currentProfil) + ').');
+                return;
+            }
+            document.getElementById('edit_idrelawan').value = d.idrelawan;
+            document.getElementById('edit_idsppg').value = d.idsppg || '';
+            document.getElementById('edit_nama').value = d.nama || '';
+            document.getElementById('edit_jabatan').value = d.jabatan || '';
+            document.getElementById('edit_nik').value = d.nik || '';
+            document.getElementById('edit_pendidikan_terakhir').value = d.pendidikan_terakhir || '';
+            document.getElementById('edit_alamat').value = d.alamat || '';
+            document.getElementById('edit_rt').value = d.rt || '';
+            document.getElementById('edit_rw').value = d.rw || '';
+            document.getElementById('edit_desa').value = d.desa || '';
+            document.getElementById('edit_kecamatan').value = d.kecamatan || '';
+            document.getElementById('edit_kabupaten').value = d.kabupaten || '';
+            document.getElementById('edit_propinsi').value = d.propinsi || '';
+            document.getElementById('edit_notelp').value = d.notelp || '';
+            document.getElementById('edit_email').value = d.email || '';
+            const sal = parseFloat(d.salary) || 0;
+            initialSalaryForEdit = sal;
+            document.getElementById('edit_salary').value = sal;
+            document.getElementById('edit_tanggalupdatesalary').value = d.tanggalupdatesalary ? String(d.tanggalupdatesalary).slice(0,10) : '';
+            document.getElementById('edit_tmt').value = d.tmt ? String(d.tmt).slice(0,10) : '';
+            document.getElementById('edit_tst').value = d.tst ? String(d.tst).slice(0,10) : '';
+            updateStatusOtomatis();
+
+            if (izinHalaman.can_edit) {
+                setFormDisabled(false);
+                kunciInputIdSppg(currentProfil, 'edit_idsppg');
+                if (harusFilterSppg(currentProfil)) document.getElementById('edit_idsppg').value = getMyIdSppg(currentProfil);
+                document.getElementById('btnSubmitForm').style.display='inline-block';
+                document.getElementById('btnSubmitForm').textContent='Simpan Perubahan';
+                document.getElementById('modalTitle').textContent = `Detail & Edit Data Relawan (${d.nama || d.idrelawan})`;
+            } else {
+                setFormDisabled(true);
+                document.getElementById('edit_idsppg').disabled = true;
+                document.getElementById('btnSubmitForm').style.display='none';
+                document.getElementById('modalTitle').textContent = `Detail Data Relawan (${d.nama || d.idrelawan})`;
+            }
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
+
+        document.getElementById('editForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const idrelawan = document.getElementById('edit_idrelawan').value;
+            if(idrelawan && !izinHalaman.can_edit){ alert('Kamu tidak punya izin Edit.'); return; }
+            if(!idrelawan && !izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+
+            const tmtVal = document.getElementById('edit_tmt').value || null;
+            const tstVal = document.getElementById('edit_tst').value || null;
+            const salaryVal = parseFloat(document.getElementById('edit_salary').value) || 0;
+            let tglUpdateSal = document.getElementById('edit_tanggalupdatesalary').value || null;
+            if (salaryVal > 0 && !tglUpdateSal) tglUpdateSal = todayJkt();
+            const jabatanVal = document.getElementById('edit_jabatan').value || null;
+
+            const payload = {
+                idsppg: paksaIdSppgSimpan(currentProfil, document.getElementById('edit_idsppg').value),
+                kategorilpdh: 'Honor Relawan',
+                kategoribarang: 'Honor Relawan',
+                nama: document.getElementById('edit_nama').value,
+                jabatan: jabatanVal,
+                jenisbarang: jabatanVal,
+                nik: document.getElementById('edit_nik').value || null,
+                pendidikan_terakhir: document.getElementById('edit_pendidikan_terakhir').value || null,
+                alamat: document.getElementById('edit_alamat').value || null,
+                rt: document.getElementById('edit_rt').value || null,
+                rw: document.getElementById('edit_rw').value || null,
+                desa: document.getElementById('edit_desa').value || null,
+                kecamatan: document.getElementById('edit_kecamatan').value || null,
+                kabupaten: document.getElementById('edit_kabupaten').value || null,
+                propinsi: document.getElementById('edit_propinsi').value || null,
+                notelp: document.getElementById('edit_notelp').value || null,
+                email: document.getElementById('edit_email').value || null,
+                salary: salaryVal,
+                tanggalupdatesalary: tglUpdateSal,
+                tmt: tmtVal,
+                tst: tstVal,
+                status: hitungStatusOtomatis(tmtVal, tstVal)
+            };
+            const { error } = await _supabase.rpc('save_master_relawan', { p_id: idrelawan ? String(idrelawan) : null, p_data: payload });
+            if (error) { alert('Gagal simpan: ' + error.message); return; }
+            alert(idrelawan ? 'Data relawan berhasil diperbarui!' : 'Data relawan baru berhasil ditambahkan!');
+            closeModal(); fetchRelawanData();
+        });
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

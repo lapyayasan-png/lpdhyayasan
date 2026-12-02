@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absen Relawan - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Mengubah warna border dan ring saat input diklik/fokus sesuai tema #49c5b6 */
+        input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,
+        textarea:not([readonly]):not(:disabled):focus,
+        select:not([readonly]):not(:disabled):focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR: dirender instan dari js/sidebar.js V2, tanpa kedip -->
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <!-- Main Wrapper -->
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+
+        <!-- Topbar -->
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div class="text-base font-semibold text-slate-800">Absen Relawan</div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userSppgBadge" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar">
+                    <i class="fa-solid fa-right-from-bracket text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Content Area -->
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50 space-y-6">
+
+            <!-- PANEL KARTU RINGKASAN (SUMMARY CARDS) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <!-- Kartu 1: Total Baris Absen -->
+                <div class="relative overflow-hidden rounded-xl bg-gradient-to-br from-teal-500 via-teal-600 to-emerald-600 p-5 text-white shadow-md transition-transform hover:-translate-y-0.5">
+                    <div class="relative z-10 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-teal-100">Total Data Absen</p>
+                            <h3 id="card_total_absen" class="mt-2 text-3xl font-extrabold tracking-tight">0</h3>
+                            <p class="mt-1 text-xs text-teal-100/90">Sesuai filter aktif</p>
+                        </div>
+                        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm text-white">
+                            <i class="fa-solid fa-clipboard-user text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-white/10"></div>
+                </div>
+
+                <!-- Kartu 2: Jumlah Relawan Unik -->
+                <div class="relative overflow-hidden rounded-xl bg-gradient-to-br from-cyan-500 via-sky-600 to-blue-600 p-5 text-white shadow-md transition-transform hover:-translate-y-0.5">
+                    <div class="relative z-10 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-cyan-100">Relawan Terdaftar</p>
+                            <h3 id="card_relawan_unik" class="mt-2 text-3xl font-extrabold tracking-tight">0</h3>
+                            <p class="mt-1 text-xs text-cyan-100/90">Berdasarkan ID Relawan</p>
+                        </div>
+                        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm text-white">
+                            <i class="fa-solid fa-users text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-white/10"></div>
+                </div>
+
+                <!-- Kartu 3: Jumlah Jabatan Unik -->
+                <div class="relative overflow-hidden rounded-xl bg-gradient-to-br from-slate-800 via-slate-900 to-zinc-950 p-5 text-white shadow-md transition-transform hover:-translate-y-0.5">
+                    <div class="relative z-10 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Variasi Jabatan</p>
+                            <h3 id="card_jabatan_unik" class="mt-2 text-3xl font-extrabold tracking-tight text-amber-400">0</h3>
+                            <p class="mt-1 text-xs text-slate-400">Posisi relawan pada data tampil</p>
+                        </div>
+                        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-400">
+                            <i class="fa-solid fa-id-badge text-xl"></i>
+                        </div>
+                    </div>
+                    <div class="absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-amber-400/5"></div>
+                </div>
+            </div>
+
+            <!-- KONTEN UTAMA & TABEL -->
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <!-- Header Judul & Tombol Hapus Massal -->
+                <div class="flex flex-wrap justify-between items-center gap-4 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Daftar Absen Relawan</h2>
+                        <p class="text-xs text-slate-500">Data terisi otomatis dari Master Relawan saat pergantian hari (waktu Jakarta, Senin–Jumat). Klik nama untuk lihat profil & edit.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button id="btnBulkDelete" type="button" onclick="bulkDeleteAbsen()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-trash-can"></i> Hapus Terpilih (<span id="selectedCount">0</span>)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- BARIS PENCARIAN, FILTER ID SPPG & FILTER TANGGAL -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mb-5 p-4 bg-slate-50 border border-slate-200/80 rounded-xl items-end">
+                    <!-- Pencarian Nama / ID -->
+                    <div id="searchAbsenWrapper" class="md:col-span-4">
+                        <label for="searchAbsen" class="block text-xs font-semibold text-slate-600 mb-1">Cari Nama / ID Absen / Jabatan</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="searchAbsen" oninput="applyFilters()" placeholder="Ketik nama relawan, ID absen, ID relawan, atau jabatan..." class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                        </div>
+                    </div>
+
+                    <!-- Filter ID SPPG -->
+                    <div id="filterSppgWrapper" class="hidden md:col-span-3">
+                        <label for="filterSppg" class="block text-xs font-semibold text-slate-600 mb-1">Filter ID SPPG</label>
+                        <select id="filterSppg" onchange="applyFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                            <option value="ALL">Semua SPPG (Semua Data)</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter Dari Tanggal -->
+                    <div id="filterTglStartWrapper" class="md:col-span-2">
+                        <label for="filterTglStart" class="block text-xs font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+                        <input type="date" id="filterTglStart" onchange="applyFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                    </div>
+
+                    <!-- Filter Sampai Tanggal -->
+                    <div id="filterTglEndWrapper" class="md:col-span-2">
+                        <label for="filterTglEnd" class="block text-xs font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+                        <input type="date" id="filterTglEnd" onchange="applyFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                    </div>
+
+                    <!-- Tombol Reset Filter -->
+                    <div class="md:col-span-1">
+                        <button type="button" onclick="resetFilters()" title="Reset Pencarian & Filter" class="w-full py-2 px-3 bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-800 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span class="md:hidden">Reset Filter</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabel Data (Tanpa kolom Aksi; profil & edit lewat link Nama) -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th id="thCheckbox" class="p-3 w-10 text-center">
+                                    <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                </th>
+                                <th class="p-3">No</th>
+                                <th class="p-3">ID Absen</th>
+                                <th class="p-3">Tanggal</th>
+                                <th class="p-3">ID SPPG</th>
+                                <th class="p-3">ID Relawan</th>
+                                <th class="p-3">Nama Relawan</th>
+                                <th class="p-3">Jabatan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="absenTableBody" class="text-sm text-slate-700 divide-y divide-slate-100">
+                            <tr>
+                                <td colspan="8" class="p-4 text-center text-slate-400">Memuat data dari database...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL VIEW PROFIL & EDIT ABSEN RELAWAN -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-3xl overflow-hidden my-8">
+            <div class="px-6 py-4 bg-[#49c5b6] text-white flex justify-between items-center">
+                <h3 id="modalTitle" class="font-bold text-base">Profil & Edit Absen Relawan</h3>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form id="editForm" class="p-6 space-y-6 max-h-[78vh] overflow-y-auto">
+                <input type="hidden" id="edit_idabsenrelawan">
+
+                <!-- Bagian 1: Identitas / Profil (Terkunci / Read-Only) -->
+                <div>
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-[#49c5b6]">1. Profil & Identitas Absen (Terkunci)</h4>
+                        <span class="text-[11px] text-slate-400"><i class="fa-solid fa-lock mr-1"></i>Diambil dari Master Relawan</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ID Absen Relawan</label>
+                            <input type="text" id="view_idabsenrelawan" readonly disabled class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-500 font-mono cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+                            <input type="date" id="view_tanggal" readonly disabled class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-500 cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ID SPPG</label>
+                            <input type="text" id="view_idsppg" readonly disabled class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-500 font-mono cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ID Relawan</label>
+                            <input type="text" id="view_idrelawan" readonly disabled class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-500 font-mono cursor-not-allowed">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bagian 2: Data yang Dapat Diedit -->
+                <div>
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-4">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-[#49c5b6]">2. Informasi Relawan (Dapat Diedit)</h4>
+                        <span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Dapat Diubah</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="edit_nama" class="block text-xs font-semibold text-slate-600 mb-1">Nama Relawan</label>
+                            <input type="text" id="edit_nama" placeholder="Nama lengkap relawan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                        </div>
+                        <div>
+                            <label for="edit_jabatan" class="block text-xs font-semibold text-slate-600 mb-1">Jabatan</label>
+                            <input type="text" id="edit_jabatan" placeholder="Jabatan relawan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Modal -->
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 mt-6">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Tutup</button>
+                    <button type="submit" id="btnSubmitForm" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        let allAbsenData = [];
+        let currentUserProfile = null;
+        let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
+
+        function normSppg(val) {
+            return String(val ?? '').trim().toUpperCase();
+        }
+
+        function canFilterMultiSppg(profil) {
+            return ['superuser', 'plokeuangan'].includes(String(profil?.role || '').toLowerCase());
+        }
+
+        function syncFilterGridLayout(showSppg) {
+            const searchWrap = document.getElementById('searchAbsenWrapper');
+            const sppgWrap = document.getElementById('filterSppgWrapper');
+            const startWrap = document.getElementById('filterTglStartWrapper');
+            const endWrap = document.getElementById('filterTglEndWrapper');
+
+            if (showSppg) {
+                searchWrap?.classList.replace('md:col-span-4', 'md:col-span-3');
+                sppgWrap?.classList.remove('hidden');
+                startWrap?.classList.replace('md:col-span-3', 'md:col-span-2');
+                endWrap?.classList.replace('md:col-span-3', 'md:col-span-2');
+            } else {
+                searchWrap?.classList.replace('md:col-span-3', 'md:col-span-4');
+                sppgWrap?.classList.add('hidden');
+                startWrap?.classList.replace('md:col-span-2', 'md:col-span-3');
+                endWrap?.classList.replace('md:col-span-2', 'md:col-span-3');
+            }
+        }
+
+        async function initSppgFilter(profil, fallbackRows = []) {
+            const wrapper = document.getElementById('filterSppgWrapper');
+            const select = document.getElementById('filterSppg');
+            if (!wrapper || !select) return;
+
+            const allowMulti = canFilterMultiSppg(profil);
+            syncFilterGridLayout(allowMulti);
+
+            if (!allowMulti) {
+                select.value = 'ALL';
+                return;
+            }
+
+            const prevSelected = select.value || 'ALL';
+            const opsiMap = new Map();
+
+            try {
+                const { data: sppgMaster } = await _supabase.rpc('list_master_sppg');
+                (sppgMaster || []).forEach(s => {
+                    const kode = String(s.idsppg || s.id_sppg || '').trim();
+                    if (!kode) return;
+                    const nama = String(s.namasppg || s.nama_sppg || '').trim();
+                    opsiMap.set(normSppg(kode), {
+                        value: kode,
+                        label: nama ? `${kode} - ${nama}` : kode
+                    });
+                });
+            } catch (_) {
+                // Abaikan jika gagal ambil master SPPG, lanjut pakai fallback dari data absen
+            }
+
+            (fallbackRows || []).forEach(r => {
+                const kode = String(r.idsppg || '').trim();
+                if (!kode) return;
+                const key = normSppg(kode);
+                if (!opsiMap.has(key)) {
+                    opsiMap.set(key, { value: kode, label: kode });
+                }
+            });
+
+            const sortedOptions = Array.from(opsiMap.values()).sort((a, b) =>
+                a.label.localeCompare(b.label, 'id', { numeric: true, sensitivity: 'base' })
+            );
+
+            select.innerHTML = `<option value="ALL">Semua SPPG (Semua Data)</option>` + sortedOptions
+                .map(opt => `<option value="${opt.value}">${opt.label}</option>`)
+                .join('');
+
+            const hasPrev = Array.from(select.options).some(o => normSppg(o.value) === normSppg(prevSelected));
+            select.value = hasPrev ? prevSelected : 'ALL';
+        }
+
+        function formatTanggal(dateStr) {
+            if (!dateStr) return '-';
+            const [year, month, day] = String(dateStr).split('-');
+            if (!year || !month || !day) return dateStr;
+            return `${day}/${month}/${year}`;
+        }
+
+        async function resolveUserContext(session, profilSidebar) {
+            // Profil dari sidebar.js diutamain, fallback ke cara lama lu (master_petugas)
+            if (profilSidebar && profilSidebar.nama) {
+                return {
+                    id: session.user.id,
+                    email: session.user.email || '',
+                    nama: profilSidebar.nama,
+                    role: (profilSidebar.role || '').toLowerCase(),
+                    idsppg: profilSidebar.idsppg || ''
+                };
+            }
+            const email = session.user.email || '';
+            const fallbackName = email ? email.split('@')[0] : 'User';
+            let role = session.user.user_metadata?.role || session.user.app_metadata?.role || '';
+            let idsppg = session.user.user_metadata?.idsppg || session.user.app_metadata?.idsppg || '';
+            let nama = session.user.user_metadata?.nama || fallbackName;
+            try {
+                const { data: petugas } = await _supabase
+                    .from('master_petugas')
+                    .select('nama, role, idsppg')
+                    .eq('email', email)
+                    .maybeSingle();
+                if (petugas) {
+                    nama = petugas.nama || nama;
+                    role = petugas.role || role;
+                    idsppg = petugas.idsppg || idsppg;
+                }
+            } catch (_) {}
+            return { id: session.user.id, email, nama, role: (role || '').toLowerCase(), idsppg: idsppg || '' };
+        }
+
+        async function checkAuthAndLoad() {
+            // Sidebar dari sidebar.js V2, instan tanpa kedip
+            const auth = await initSidebar('absen_relawan');
+            if (!auth) return;
+            izinHalaman = auth.izinHalaman;
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) { window.location.href = '../index.html'; return; }
+
+            currentUserProfile = await resolveUserContext(session, auth.profil);
+            document.getElementById('userName').textContent = currentUserProfile.nama;
+            document.getElementById('userAvatar').textContent = currentUserProfile.nama.charAt(0).toUpperCase();
+            if (currentUserProfile.idsppg) {
+                document.getElementById('userSppgBadge').textContent = `SPPG: ${currentUserProfile.idsppg}`;
+            } else {
+                document.getElementById('userSppgBadge').textContent = {superuser:'Superuser',admin:'Admin',ka_plo_pic:'KA PLO / PIC',asistenlapangan:'Asisten Lapangan'}[currentUserProfile.role] || 'Aktif';
+            }
+            // Asisten nggak bisa hapus -> sembunyiin checkbox
+            if (!izinHalaman.can_delete) {
+                const th = document.getElementById('thCheckbox');
+                if (th) th.style.display = 'none';
+            }
+            // Asisten bisa edit -> tombol Simpan tetep muncul
+            if (!izinHalaman.can_edit) {
+                const btn = document.getElementById('btnSubmitForm');
+                if (btn) btn.style.display = 'none';
+            }
+            // Badge Approve - cuma Superuser
+            if (currentUserProfile.role === 'superuser') {
+                const { data: menunggu } = await _supabase.rpc('list_semua_user');
+                const count = (menunggu || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+            await initSppgFilter(currentUserProfile);
+            fetchAbsenData();
+        }
+
+        async function fetchAbsenData() {
+            const tbody = document.getElementById('absenTableBody');
+            document.getElementById('selectAllCheckbox').checked = false;
+            updateBulkDeleteButton();
+
+            let query = _supabase
+                .from('absen_relawan')
+                .select('*')
+                .eq('is_deleted', false)
+                .order('tanggal', { ascending: false })
+                .order('idabsenrelawan', { ascending: true });
+
+            if (
+                currentUserProfile &&
+                !canFilterMultiSppg(currentUserProfile) &&
+                currentUserProfile.idsppg
+            ) {
+                query = query.eq('idsppg', currentUserProfile.idsppg);
+            }
+
+            const { data, error } = await query;
+
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-red-500">Gagal memuat data: ${error.message}</td></tr>`;
+                updateSummaryCards([]);
+                return;
+            }
+
+            allAbsenData = data || [];
+            if (canFilterMultiSppg(currentUserProfile)) {
+                await initSppgFilter(currentUserProfile, allAbsenData);
+            }
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const searchQuery = document.getElementById('searchAbsen').value.trim().toLowerCase();
+            const selectedSppg = canFilterMultiSppg(currentUserProfile)
+                ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
+                : 'ALL';
+            const tglStart = document.getElementById('filterTglStart').value;
+            const tglEnd = document.getElementById('filterTglEnd').value;
+
+            const filteredData = allAbsenData.filter(item => {
+                if (canFilterMultiSppg(currentUserProfile) && selectedSppg && selectedSppg !== 'ALL') {
+                    if (normSppg(item.idsppg) !== selectedSppg) return false;
+                }
+
+                const nama = (item.nama || '').toLowerCase();
+                const idAbsen = (item.idabsenrelawan || '').toLowerCase();
+                const idRelawan = (item.idrelawan || '').toLowerCase();
+                const idSppg = (item.idsppg || '').toLowerCase();
+                const jabatan = (item.jabatan || '').toLowerCase();
+
+                const matchSearch = !searchQuery ||
+                    nama.includes(searchQuery) ||
+                    idAbsen.includes(searchQuery) ||
+                    idRelawan.includes(searchQuery) ||
+                    idSppg.includes(searchQuery) ||
+                    jabatan.includes(searchQuery);
+
+                let matchDate = true;
+                if (tglStart || tglEnd) {
+                    if (!item.tanggal) {
+                        matchDate = false;
+                    } else {
+                        if (tglStart && item.tanggal < tglStart) matchDate = false;
+                        if (tglEnd && item.tanggal > tglEnd) matchDate = false;
+                    }
+                }
+
+                return matchSearch && matchDate;
+            });
+
+            renderTable(filteredData);
+            updateSummaryCards(filteredData);
+        }
+
+        function resetFilters() {
+            document.getElementById('searchAbsen').value = '';
+            const filterSppgEl = document.getElementById('filterSppg');
+            if (filterSppgEl) filterSppgEl.value = 'ALL';
+            document.getElementById('filterTglStart').value = '';
+            document.getElementById('filterTglEnd').value = '';
+            applyFilters();
+        }
+
+        function updateSummaryCards(dataList) {
+            const totalAbsen = dataList.length;
+            const uniqueRelawan = new Set(
+                dataList.map(item => (item.idrelawan || '').trim()).filter(Boolean)
+            ).size;
+            const uniqueJabatan = new Set(
+                dataList.map(item => (item.jabatan || '').trim()).filter(Boolean)
+            ).size;
+
+            document.getElementById('card_total_absen').textContent = totalAbsen.toLocaleString('id-ID');
+            document.getElementById('card_relawan_unik').textContent = uniqueRelawan.toLocaleString('id-ID');
+            document.getElementById('card_jabatan_unik').textContent = uniqueJabatan.toLocaleString('id-ID');
+        }
+
+        function renderTable(dataList) {
+            const tbody = document.getElementById('absenTableBody');
+            document.getElementById('selectAllCheckbox').checked = false;
+
+            if (!dataList || dataList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Tidak ada data Absen Relawan yang sesuai dengan filter.</td></tr>`;
+                updateBulkDeleteButton();
+                return;
+            }
+
+            tbody.innerHTML = '';
+            dataList.forEach((item, index) => {
+                const cb = izinHalaman.can_delete
+                    ? `<td class="p-3 text-center"><input type="checkbox" value="${item.idabsenrelawan}" onchange="updateBulkDeleteButton()" class="row-checkbox w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"></td>`
+                    : `<td style="display:none"></td>`;
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    ${cb}
+                    <td class="p-3 text-slate-500">${index + 1}</td>
+                    <td class="p-3 text-slate-600 font-mono text-xs font-semibold">${item.idabsenrelawan || '-'}</td>
+                    <td class="p-3 text-slate-600 text-xs">${formatTanggal(item.tanggal)}</td>
+                    <td class="p-3 text-slate-600 font-mono text-xs">${item.idsppg || '-'}</td>
+                    <td class="p-3 text-slate-600 font-mono text-xs">${item.idrelawan || '-'}</td>
+                    <td class="p-3">
+                        <button type="button" onclick="openViewEditModal('${item.idabsenrelawan}')" class="text-blue-600 font-semibold hover:underline text-left">
+                            ${item.nama || '-'}
+                        </button>
+                    </td>
+                    <td class="p-3 text-slate-600">${item.jabatan || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            updateBulkDeleteButton();
+        }
+
+        function toggleSelectAll(source) {
+            const checkboxes = document.querySelectorAll('.row-checkbox');
+            checkboxes.forEach(cb => {
+                cb.checked = source.checked;
+            });
+            updateBulkDeleteButton();
+        }
+
+        function updateBulkDeleteButton() {
+            if (!izinHalaman.can_delete) return;
+            const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
+            const totalBoxes = document.querySelectorAll('.row-checkbox');
+            const btnBulkDelete = document.getElementById('btnBulkDelete');
+            const selectedCount = document.getElementById('selectedCount');
+            const selectAllCb = document.getElementById('selectAllCheckbox');
+
+            selectedCount.textContent = checkedBoxes.length;
+
+            if (checkedBoxes.length > 0) {
+                btnBulkDelete.classList.remove('hidden');
+            } else {
+                btnBulkDelete.classList.add('hidden');
+            }
+
+            if (totalBoxes.length > 0 && checkedBoxes.length === totalBoxes.length) {
+                selectAllCb.checked = true;
+            } else {
+                selectAllCb.checked = false;
+            }
+        }
+
+        async function bulkDeleteAbsen() {
+            if (!izinHalaman.can_delete) { alert('Kamu tidak punya izin Hapus.'); return; }
+            const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
+            if (checkedBoxes.length === 0) return;
+
+            const idsToDelete = Array.from(checkedBoxes).map(cb => cb.value);
+            const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus ${idsToDelete.length} data absen relawan yang dipilih?`);
+            if (!konfirmasi) return;
+
+            const userId = (await _supabase.auth.getUser()).data.user?.id || null;
+
+            const { error } = await _supabase
+                .from('absen_relawan')
+                .update({
+                    is_deleted: true,
+                    deleted_at: new Date().toISOString(),
+                    deleted_by: userId
+                })
+                .in('idabsenrelawan', idsToDelete);
+
+            if (error) {
+                alert('Gagal menghapus data terpilih: ' + error.message);
+            } else {
+                alert(`${idsToDelete.length} data absen relawan berhasil dihapus!`);
+                fetchAbsenData();
+            }
+        }
+
+        async function openViewEditModal(idabsenrelawan) {
+            const { data, error } = await _supabase
+                .from('absen_relawan')
+                .select('*')
+                .eq('idabsenrelawan', idabsenrelawan)
+                .single();
+
+            if (error || !data) {
+                alert('Gagal mengambil detail data: ' + (error?.message || 'Data tidak ditemukan'));
+                return;
+            }
+
+            document.getElementById('edit_idabsenrelawan').value = data.idabsenrelawan;
+            document.getElementById('view_idabsenrelawan').value = data.idabsenrelawan || '';
+            document.getElementById('view_tanggal').value = data.tanggal || '';
+            document.getElementById('view_idsppg').value = data.idsppg || '';
+            document.getElementById('view_idrelawan').value = data.idrelawan || '';
+
+            document.getElementById('edit_nama').value = data.nama || '';
+            document.getElementById('edit_jabatan').value = data.jabatan || '';
+
+            document.getElementById('modalTitle').textContent = `Profil & Edit Absen (${data.idabsenrelawan})`;
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('editModal').classList.add('hidden');
+        }
+
+        document.getElementById('editForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const idabsenrelawan = document.getElementById('edit_idabsenrelawan').value;
+            if (!idabsenrelawan) return;
+            if (!izinHalaman.can_edit) { alert('Kamu tidak punya izin Edit.'); return; }
+
+            const userId = (await _supabase.auth.getUser()).data.user?.id || null;
+
+            const payload = {
+                nama: document.getElementById('edit_nama').value.trim() || null,
+                jabatan: document.getElementById('edit_jabatan').value.trim() || null,
+                edit_at: new Date().toISOString(),
+                edit_by: userId
+            };
+
+            const { error } = await _supabase
+                .from('absen_relawan')
+                .update(payload)
+                .eq('idabsenrelawan', idabsenrelawan);
+
+            if (error) {
+                alert('Gagal menyimpan perubahan: ' + error.message);
+            } else {
+                alert('Data absen relawan berhasil diperbarui!');
+                closeModal();
+                fetchAbsenData();
+            }
+        });
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.href = '../index.html';
+        });
+
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

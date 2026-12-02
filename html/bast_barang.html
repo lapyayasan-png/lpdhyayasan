@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BAST Barang - LPDH Yayasan</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([readonly]):not(:disabled):focus,select:not([readonly]):not(:disabled):focus{border-color:#49c5b6!important;box-shadow:0 0 0 2px rgba(73,197,182,.25)!important;outline:none!important}
+</style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+<!-- SIDEBAR: dirender otomatis dari js/sidebar.js V4 sesuai role -->
+<aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col flex-shrink-0"></aside>
+
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
+<header class="h-16 bg-white border-b flex items-center justify-between px-6 flex-shrink-0">
+<div class="flex items-center gap-4"><button type="button" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button><div class="font-semibold">BAST Barang</div></div>
+<div class="flex items-center gap-3"><div class="text-right"><span id="userName" class="block font-semibold text-sm">Memuat...</span><span id="userRoleLabel" class="block text-xs text-slate-400"></span></div><div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">U</div><button type="button" id="btnLogout"><i class="fa-solid fa-right-from-bracket"></i></button></div>
+</header>
+
+<main class="flex-1 overflow-y-auto p-6 bg-slate-50 space-y-5">
+<!-- Header & Aksi -->
+<div class="flex flex-wrap justify-between items-center gap-4">
+<div><div class="flex items-center gap-2"><h2 class="text-xl font-bold">BAST Barang</h2><span id="chipSppg" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold hidden"></span></div><p id="subtitleBast" class="text-xs text-slate-500">Data Berita Acara Serah Terima (<code class="font-mono bg-slate-200/70 px-1 py-0.5 rounded">bast_barang</code>). Klik <strong>Nomor BAST</strong> untuk melihat detail & suplier.</p></div>
+<div class="flex flex-wrap gap-2.5">
+<button id="btnBulkDelete" type="button" onclick="hapusMassalBast()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold"><i class="fa-solid fa-trash-can mr-1"></i> Hapus Terpilih (<span id="selectedCount">0</span>)</button>
+<button id="btnTambahBast" type="button" onclick="openModalTambahBast()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-sm font-semibold"><i class="fa-solid fa-plus mr-1"></i> Tambah BAST Barang</button>
+</div>
+</div>
+
+<!-- Tabel Utama -->
+<div class="bg-white border rounded-xl overflow-hidden">
+<div class="p-4 border-b bg-slate-50/70 flex flex-wrap justify-between items-end gap-4">
+<div class="flex flex-wrap items-end gap-2.5 flex-1">
+<div class="w-full sm:w-64"><label class="block text-[11px] font-semibold mb-1">Cari ID BAST / No. BAST / No. PO / Barang</label><input id="mainCariKeyword" oninput="terapkanFilterUtama()" placeholder="Ketik kata kunci..." class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-semibold mb-1">Filter Tanggal Berdasarkan</label><select id="mainFilterTipeTanggal" onchange="terapkanFilterUtama()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"><option value="tanggalbast">Tanggal BAST</option><option value="tanggalpo">Tanggal PO</option><option value="tanggal">Tanggal RAB</option></select></div>
+<div><label class="block text-[11px] font-semibold mb-1">Dari Tanggal</label><input type="date" id="mainDariTanggal" onchange="terapkanFilterUtama()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-semibold mb-1">Sampai Tanggal</label><input type="date" id="mainSampaiTanggal" onchange="terapkanFilterUtama()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<button type="button" onclick="resetFilterUtama()" title="Reset Filter" class="px-3 py-1.5 bg-white border rounded-lg text-xs"><i class="fa-solid fa-rotate-left"></i></button>
+</div>
+<div class="text-right"><span id="mainTotalRecordInfo" class="block text-xs text-slate-500">Memuat data...</span><span id="mainTotalSumHarga" class="text-lg font-extrabold text-emerald-600">Rp 0</span></div>
+</div>
+
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead><tr class="border-b text-[11px] font-bold text-slate-600 uppercase bg-slate-100"><th id="thCheckboxMain" class="p-3 w-10 text-center"><input type="checkbox" id="checkAllMain" onchange="toggleSelectAllMain(this)"></th><th class="p-3">ID BAST</th><th class="p-3">Nomor BAST</th><th class="p-3">Tanggal BAST</th><th class="p-3">ID PO</th><th class="p-3">Nomor PO</th><th class="p-3">Tanggal PO</th><th class="p-3">ID SPPG</th><th class="p-3">Jenis</th><th class="p-3">Kat. Barang</th><th class="p-3">Nama Barang</th><th class="p-3 text-right">Qty</th><th class="p-3">Satuan</th><th class="p-3 text-right">Harga Satuan</th><th class="p-3 text-right">Jumlah (Rp)</th></tr></thead>
+<tbody id="tabelBastUtama" class="text-xs divide-y"><tr><td colspan="15" class="p-6 text-center text-slate-400">Memuat data...</td></tr></tbody>
+</table>
+</div>
+</div>
+</main>
+</div>
+
+<!-- MODAL TAMBAH BAST BARANG -->
+<div id="modalTambahBAST" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-3 overflow-y-auto">
+<div class="bg-white rounded-xl w-full max-w-7xl overflow-hidden my-4 flex flex-col max-h-[92vh]">
+<div class="px-5 py-3.5 bg-[#49c5b6] text-white flex justify-between items-center"><h3 class="font-bold text-sm"><i class="fa-solid fa-file-circle-check mr-1.5"></i>Tambah BAST Barang dari PO (<code class="font-mono">po_barang</code>)</h3><button type="button" onclick="closeModalTambahBast()">✕</button></div>
+<div class="p-5 space-y-4 overflow-y-auto flex-1">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+<div class="lg:col-span-4 p-3.5 rounded-xl bg-teal-50/70 border border-teal-200">
+<label class="block text-xs font-bold text-teal-900 mb-1">Tanggal BAST (Isi Semua Data Terfilter)</label>
+<div class="flex items-center gap-2">
+<input type="date" id="modalGlobalTanggalBast" onchange="terapkanTanggalBastModal()" class="w-full px-3 py-1.5 border border-teal-300 rounded-lg text-xs bg-white font-semibold">
+<button type="button" onclick="kosongkanTanggalBastModal()" title="Kosongkan Tanggal BAST" class="px-2.5 py-1.5 bg-white border border-teal-300 text-teal-800 hover:bg-teal-100 rounded-lg text-xs font-semibold"><i class="fa-solid fa-eraser"></i></button>
+</div>
+<p class="text-[11px] text-teal-800 mt-1">Nomor BAST otomatis dibentuk dari <code class="font-mono font-bold">BAST/&lt;Nomor PO&gt;</code>.</p>
+</div>
+<div class="lg:col-span-8 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Dari Tanggal PO</label><input type="date" id="modalDariTanggalPo" onchange="terapkanFilterModalBast()" class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Sampai Tanggal PO</label><input type="date" id="modalSampaiTanggalPo" onchange="terapkanFilterModalBast()" class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Cari No. PO / Barang / SPPG</label><input id="modalCariKeyword" oninput="terapkanFilterModalBast()" placeholder="Ketik kata kunci..." class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><button type="button" onclick="resetFilterModalBast()" class="w-full px-3 py-1.5 bg-white border hover:bg-slate-100 rounded-lg text-xs font-semibold"><i class="fa-solid fa-rotate-left mr-1"></i> Reset Filter</button></div>
+</div>
+</div>
+</div>
+<div class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-600">
+<div>Kolom <strong class="text-teal-800">Tanggal BAST</strong> dan <strong class="text-teal-800">Quantity</strong> bisa diedit &bull; <code class="font-mono">Jumlah</code> dihitung otomatis dari <code class="font-mono">Quantity &times; Harga Satuan</code> &bull; PO yang sudah masuk ke <code class="font-mono">bast_barang</code> disembunyikan.</div>
+<div class="font-bold">Total Terfilter: <span id="modalSumNominal" class="text-emerald-600">Rp 0</span></div>
+</div>
+<div class="overflow-x-auto border rounded-lg">
+<table class="w-full text-left border-collapse">
+<thead><tr class="border-b text-[11px] font-bold text-slate-600 uppercase bg-slate-100"><th class="p-2.5 w-10 text-center"><input type="checkbox" id="checkAllModalBast" onchange="toggleSelectAllModal(this)"></th><th class="p-2.5">ID PO</th><th class="p-2.5">ID SPPG</th><th class="p-2.5">Tgl PO</th><th class="p-2.5">Nomor PO</th><th class="p-2.5 min-w-[155px] bg-teal-50 text-teal-900 border-x border-teal-200">Tanggal BAST (Edit)</th><th class="p-2.5 min-w-[220px]">Nomor BAST</th><th class="p-2.5">Jenis</th><th class="p-2.5">Kat. Barang</th><th class="p-2.5">Nama Barang</th><th class="p-2.5 min-w-[115px] bg-teal-50 text-teal-900 border-x border-teal-200 text-right">Quantity (Edit)</th><th class="p-2.5">Satuan</th><th class="p-2.5 text-right">Harga Satuan</th><th class="p-2.5 text-right">Jumlah (Rp)</th><th class="p-2.5 text-center">Status</th></tr></thead>
+<tbody id="tabelModalBastInput" class="text-xs divide-y"><tr><td colspan="15" class="p-6 text-center text-slate-400">Memuat data dari po_barang...</td></tr></tbody>
+</table>
+</div>
+</div>
+<div class="px-5 py-3.5 bg-slate-50 border-t flex justify-end gap-2.5"><button type="button" onclick="closeModalTambahBast()" class="px-4 py-2 bg-slate-200 rounded-lg text-xs font-semibold">Batal</button><button type="button" id="btnSubmitModalBast" onclick="simpanKeBastBarang()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-xs font-semibold">Simpan ke BAST Barang (<span id="modalSelectedCount">0</span>)</button></div>
+</div>
+</div>
+
+<!-- MODAL VIEW DETAIL NOMOR BAST + NAMA SUPLIER -->
+<div id="modalViewNomorBast" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-3 overflow-y-auto">
+<div class="bg-white rounded-xl w-full max-w-6xl overflow-hidden my-4 flex flex-col max-h-[90vh]">
+<div class="px-5 py-3.5 bg-blue-600 text-white flex justify-between items-center"><h3 class="font-bold text-sm"><i class="fa-solid fa-file-invoice mr-1.5"></i>Detail Nomor BAST: <span id="viewNomorBastTitle" class="font-mono underline">-</span></h3><button type="button" onclick="closeModalViewNomorBast()">✕</button></div>
+<div class="p-5 space-y-4 overflow-y-auto flex-1">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-3 p-4 rounded-xl bg-slate-50 border text-xs">
+<div><span class="block text-[11px] font-semibold text-slate-400 uppercase">Nomor BAST</span><span id="viewInfoNomorBast" class="font-mono font-extrabold text-sm">-</span></div>
+<div><span class="block text-[11px] font-semibold text-slate-400 uppercase">Tanggal BAST</span><span id="viewInfoTanggalBast" class="font-semibold">-</span></div>
+<div><span class="block text-[11px] font-semibold text-slate-400 uppercase">Nomor PO</span><span id="viewInfoNomorPo" class="font-mono font-semibold">-</span></div>
+<div><span class="block text-[11px] font-semibold text-slate-400 uppercase">Total Nominal BAST</span><span id="viewInfoTotalNominal" class="font-extrabold text-emerald-700 text-sm">Rp 0</span></div>
+<div class="md:col-span-2 pt-2 border-t"><span class="block text-[11px] font-semibold text-slate-400 uppercase">Nama Suplier</span><span id="viewInfoNamaSuplier" class="font-bold">-</span><span id="viewInfoPemilikSuplier" class="block text-[11px] text-slate-500 mt-0.5">-</span></div>
+<div class="md:col-span-2 pt-2 border-t"><span class="block text-[11px] font-semibold text-slate-400 uppercase">Info Rekening & Kontak Suplier</span><span id="viewInfoRekeningSuplier" class="font-mono font-semibold">-</span><span id="viewInfoKontakSuplier" class="block text-[11px] text-slate-500 mt-0.5">-</span></div>
+</div>
+<div class="overflow-x-auto border rounded-lg">
+<table class="w-full text-left border-collapse">
+<thead><tr class="border-b text-[11px] font-bold text-slate-600 uppercase bg-slate-100"><th class="p-2.5">No</th><th class="p-2.5">ID BAST</th><th class="p-2.5">ID PO</th><th class="p-2.5">Nomor PO</th><th class="p-2.5">Nama Suplier</th><th class="p-2.5">Jenis</th><th class="p-2.5">Kat. Barang</th><th class="p-2.5">Nama Barang</th><th class="p-2.5 text-right">Qty</th><th class="p-2.5">Satuan</th><th class="p-2.5 text-right">Harga Satuan</th><th class="p-2.5 text-right">Jumlah (Rp)</th></tr></thead>
+<tbody id="tabelViewNomorBastItems" class="text-xs divide-y"></tbody>
+<tfoot><tr class="bg-slate-50 border-t-2 font-bold text-xs"><td colspan="8" class="p-3 text-right uppercase">Total Nominal Nomor BAST</td><td id="viewFooterTotalQty" class="p-3 text-right">0</td><td colspan="2"></td><td id="viewFooterTotalJumlah" class="p-3 text-right text-emerald-700 font-extrabold">Rp 0</td></tr></tfoot>
+</table>
+</div>
+</div>
+<div class="px-5 py-3.5 bg-slate-50 border-t flex justify-end"><button type="button" onclick="closeModalViewNomorBast()" class="px-4 py-2 bg-slate-200 rounded-lg text-xs font-semibold">Tutup</button></div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabaseClient.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
+let currentProfil = null, bastUtamaRows = [], poSumberRows = [], modalGridRows = [];
+let suplierByBarangId = new Map(), suplierById = new Map();
+
+const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:2}).format(Number(v)||0);
+const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
+const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+const esc = v => String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const buatNomorBast = noPo => { const p=String(noPo||'').trim(); return !p?'':(p.toUpperCase().startsWith('BAST/')?p:`BAST/${p}`); };
+
+async function checkAuthAndLoad(){
+  const auth = await initSidebar('bast_barang');
+  if(!auth) return;
+  currentProfil = auth.profil; izinHalaman = auth.izinHalaman;
+  const p = currentProfil, nama = p.nama || p.email || 'User';
+
+  document.getElementById('userName').textContent = nama;
+  document.getElementById('userAvatar').textContent = nama.charAt(0).toUpperCase();
+  document.getElementById('userRoleLabel').textContent = labelRole(p.role);
+
+  if(p.idsppg){ const c=document.getElementById('chipSppg'); c.textContent='SPPG: '+p.idsppg; c.classList.remove('hidden'); }
+  if(harusFilterSppg(p)) document.getElementById('subtitleBast').textContent = `Menampilkan BAST Barang SPPG Anda (${getMyIdSppg(p)}) • Klik Nomor BAST untuk melihat detail & suplier.`;
+  if(!izinHalaman.can_add) document.getElementById('btnTambahBast').style.display='none';
+  if(!izinHalaman.can_delete) document.getElementById('thCheckboxMain').style.display='none';
+
+  if(p.role==='superuser'){
+    const { data: m } = await _supabase.rpc('list_semua_user');
+    const c = (m||[]).filter(u=>u.status==='menunggu').length;
+    const b = document.getElementById('badgeApprove');
+    if(b && c>0){ b.textContent=c; b.classList.remove('hidden'); }
+  }
+
+  document.getElementById('modalGlobalTanggalBast').value = todayJkt();
+  await loadSuplierLookup();
+  await loadBastUtama();
+}
+
+async function loadSuplierLookup(){
+  suplierByBarangId.clear(); suplierById.clear();
+  const { data, error } = await _supabase.from('v_master_barang_suplier').select('idmasterbarang,idsuplier,namatoko,namapemilik,notelp_suplier,namabank_suplier,nomorrekening_suplier,namadirekening_suplier').eq('is_deleted',false);
+  if(!error && data) data.forEach(i=>{
+    if(i.idmasterbarang) suplierByBarangId.set(String(i.idmasterbarang), i);
+    if(i.idsuplier && !suplierById.has(String(i.idsuplier))) suplierById.set(String(i.idsuplier), i);
+  });
+}
+const getSuplierForRow = r => (r.idmasterbarang && suplierByBarangId.get(String(r.idmasterbarang))) || (r.idsuplier && suplierById.get(String(r.idsuplier))) || null;
+
+/* Tabel Utama */
+async function loadBastUtama(){
+  const tbody = document.getElementById('tabelBastUtama');
+  document.getElementById('checkAllMain').checked = false; updateMainBulkDeleteButton();
+  let q = _supabase.from('bast_barang').select('*').eq('is_deleted',false);
+  if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
+  const { data, error } = await q;
+  if(error){ tbody.innerHTML=`<tr><td colspan="15" class="p-6 text-center text-red-500">Gagal: ${esc(error.message)}</td></tr>`; return; }
+
+  bastUtamaRows = filterListSppg(currentProfil, data).sort((a,b)=>{
+    const tA=String(a.tanggalbast||''), tB=String(b.tanggalbast||'');
+    if(tA!==tB) return tB.localeCompare(tA);
+    const nA=String(a.nomorbast||''), nB=String(b.nomorbast||'');
+    return nA!==nB ? nA.localeCompare(nB) : String(a.idbast||'').localeCompare(String(b.idbast||''));
+  }).map(r=>({...r, _selected:false}));
+  terapkanFilterUtama();
+}
+
+function terapkanFilterUtama(){
+  const kw = document.getElementById('mainCariKeyword').value.toLowerCase().trim();
+  const tipe = document.getElementById('mainFilterTipeTanggal').value || 'tanggalbast';
+  const s = document.getElementById('mainDariTanggal').value, e = document.getElementById('mainSampaiTanggal').value;
+  renderTabelBastUtama(bastUtamaRows.filter(i=>{
+    const d = i[tipe] ? String(i[tipe]).split('T')[0] : '';
+    const hay = [i.idbast,i.nomorbast,i.idpo,i.nomorpo,i.idsppg,i.jenisbarang,i.kategoribarang,i.namabarang].join(' ').toLowerCase();
+    return (!s&&!e || (d && (!s||d>=s) && (!e||d<=e))) && (!kw || hay.includes(kw));
+  }));
+}
+function resetFilterUtama(){ ['mainCariKeyword','mainDariTanggal','mainSampaiTanggal'].forEach(id=>document.getElementById(id).value=''); document.getElementById('mainFilterTipeTanggal').value='tanggalbast'; terapkanFilterUtama(); }
+
+function renderTabelBastUtama(rows){
+  const tbody = document.getElementById('tabelBastUtama');
+  if(!rows || rows.length===0){ tbody.innerHTML='<tr><td colspan="15" class="p-6 text-center text-slate-400">Tidak ada data pada bast_barang.</td></tr>'; document.getElementById('mainTotalRecordInfo').textContent='0 transaksi'; document.getElementById('mainTotalSumHarga').textContent='Rp 0'; updateMainBulkDeleteButton(); return; }
+  document.getElementById('mainTotalRecordInfo').textContent = `Menampilkan ${rows.length} transaksi`;
+  document.getElementById('mainTotalSumHarga').textContent = fmtRp(rows.reduce((s,r)=>s+(parseFloat(r.jumlah)||0),0));
+
+  tbody.innerHTML = rows.map(i=>{
+    const cb = izinHalaman.can_delete ? `<td class="p-3 text-center"><input type="checkbox" ${i._selected?'checked':''} onchange="toggleMainRowSelection('${esc(i.idbast)}',this.checked)" class="main-row-checkbox"></td>` : '<td style="display:none"></td>';
+    const noBast = i.nomorbast ? `<button type="button" onclick="openModalViewNomorBast('${esc(i.nomorbast)}')" class="font-mono font-bold text-blue-600 hover:underline">${esc(i.nomorbast)}</button>` : '<span class="text-slate-400">-</span>';
+    return `<tr class="hover:bg-slate-50">${cb}<td class="p-3 font-mono font-semibold">${esc(i.idbast||'-')}</td><td class="p-3">${noBast}</td><td class="p-3 font-medium">${fmtTgl(i.tanggalbast)}</td><td class="p-3 font-mono">${esc(i.idpo||'-')}</td><td class="p-3 font-mono font-semibold">${esc(i.nomorpo||'-')}</td><td class="p-3">${fmtTgl(i.tanggalpo)}</td><td class="p-3 font-mono">${esc(i.idsppg||'-')}</td><td class="p-3">${esc(i.jenisbarang||'-')}</td><td class="p-3">${esc(i.kategoribarang||'-')}</td><td class="p-3 font-semibold">${esc(i.namabarang||'-')}</td><td class="p-3 text-right font-semibold">${Number(i.quantity||0).toLocaleString('id-ID',{maximumFractionDigits:2})}</td><td class="p-3">${esc(i.satuan||'-')}</td><td class="p-3 text-right">${fmtRp(i.hargasatuan)}</td><td class="p-3 text-right font-bold text-emerald-700">${fmtRp(i.jumlah)}</td></tr>`;
+  }).join('');
+  updateMainBulkDeleteButton();
+}
+
+function toggleMainRowSelection(idbast, checked){ const t=bastUtamaRows.find(r=>String(r.idbast)===String(idbast)); if(t) t._selected=checked; updateMainBulkDeleteButton(); }
+function toggleSelectAllMain(src){
+  const vis = new Set([...document.querySelectorAll('.main-row-checkbox')].map(cb=>cb.closest('tr')?.cells[1]?.textContent?.trim()));
+  bastUtamaRows.forEach(r=>{ if(vis.has(String(r.idbast))) r._selected=src.checked; });
+  document.querySelectorAll('.main-row-checkbox').forEach(cb=>cb.checked=src.checked);
+  updateMainBulkDeleteButton();
+}
+function updateMainBulkDeleteButton(){
+  if(!izinHalaman.can_delete) return;
+  const sel = bastUtamaRows.filter(r=>r._selected), all = document.querySelectorAll('.main-row-checkbox'), chk = document.querySelectorAll('.main-row-checkbox:checked');
+  document.getElementById('selectedCount').textContent = sel.length;
+  document.getElementById('btnBulkDelete').classList.toggle('hidden', sel.length===0);
+  document.getElementById('checkAllMain').checked = all.length>0 && chk.length===all.length;
+}
+
+async function hapusMassalBast(){
+  if(!izinHalaman.can_delete){ alert('Kamu tidak punya izin Hapus.'); return; }
+  const sel = bastUtamaRows.filter(r=>r._selected);
+  if(!sel.length || !confirm(`Hapus ${sel.length} data BAST Barang terpilih?`)) return;
+  const uid = (await _supabase.auth.getUser()).data.user?.id || null;
+  let q = _supabase.from('bast_barang').update({is_deleted:true,deleted_at:new Date().toISOString(),deleted_by:uid}).in('idbast', sel.map(r=>r.idbast));
+  if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
+  const { error } = await q;
+  if(error){ alert('Gagal menghapus: '+error.message); return; }
+  alert('Data BAST terpilih berhasil dihapus!'); loadBastUtama();
+}
+
+/* Modal View Nomor BAST */
+async function openModalViewNomorBast(nomorBast){
+  if(!nomorBast) return;
+  if(!suplierByBarangId.size) await loadSuplierLookup();
+  const items = bastUtamaRows.filter(r=>String(r.nomorbast||'').trim()===String(nomorBast).trim()), first = items[0]||{};
+  const sup = getSuplierForRow(first);
+  const totQty = items.reduce((s,r)=>s+(parseFloat(r.quantity)||0),0), totNom = items.reduce((s,r)=>s+(parseFloat(r.jumlah)||0),0);
+
+  document.getElementById('viewNomorBastTitle').textContent = nomorBast;
+  document.getElementById('viewInfoNomorBast').textContent = nomorBast;
+  document.getElementById('viewInfoTanggalBast').textContent = fmtTgl(first.tanggalbast);
+  document.getElementById('viewInfoNomorPo').textContent = first.nomorpo||'-';
+  document.getElementById('viewInfoTotalNominal').textContent = fmtRp(totNom);
+  document.getElementById('viewInfoNamaSuplier').textContent = sup?.namatoko || first.namatoko || '-';
+  document.getElementById('viewInfoPemilikSuplier').textContent = `Pemilik: ${sup?.namapemilik||'-'}`;
+  document.getElementById('viewInfoRekeningSuplier').textContent = [sup?.namabank_suplier,sup?.nomorrekening_suplier,sup?.namadirekening_suplier?`a.n. ${sup.namadirekening_suplier}`:''].filter(Boolean).join(' - ') || '-';
+  document.getElementById('viewInfoKontakSuplier').textContent = `Telp: ${sup?.notelp_suplier||'-'}`;
+  document.getElementById('viewFooterTotalQty').textContent = totQty.toLocaleString('id-ID',{maximumFractionDigits:2});
+  document.getElementById('viewFooterTotalJumlah').textContent = fmtRp(totNom);
+
+  document.getElementById('tabelViewNomorBastItems').innerHTML = !items.length
+    ? '<tr><td colspan="12" class="p-5 text-center text-slate-400">Tidak ada rincian item.</td></tr>'
+    : items.map((it,idx)=>`<tr class="hover:bg-slate-50"><td class="p-2.5">${idx+1}</td><td class="p-2.5 font-mono font-semibold">${esc(it.idbast||'-')}</td><td class="p-2.5 font-mono">${esc(it.idpo||'-')}</td><td class="p-2.5 font-mono font-semibold">${esc(it.nomorpo||'-')}</td><td class="p-2.5 font-semibold text-blue-800">${esc(getSuplierForRow(it)?.namatoko || sup?.namatoko || '-')}</td><td class="p-2.5">${esc(it.jenisbarang||'-')}</td><td class="p-2.5">${esc(it.kategoribarang||'-')}</td><td class="p-2.5 font-semibold">${esc(it.namabarang||'-')}</td><td class="p-2.5 text-right font-semibold">${Number(it.quantity||0).toLocaleString('id-ID',{maximumFractionDigits:2})}</td><td class="p-2.5">${esc(it.satuan||'-')}</td><td class="p-2.5 text-right">${fmtRp(it.hargasatuan)}</td><td class="p-2.5 text-right font-bold text-emerald-700">${fmtRp(it.jumlah)}</td></tr>`).join('');
+  document.getElementById('modalViewNomorBast').classList.remove('hidden');
+}
+function closeModalViewNomorBast(){ document.getElementById('modalViewNomorBast').classList.add('hidden'); }
+
+/* Modal Tambah BAST */
+async function openModalTambahBast(){
+  if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  document.getElementById('modalTambahBAST').classList.remove('hidden');
+  document.getElementById('tabelModalBastInput').innerHTML = '<tr><td colspan="15" class="p-6 text-center text-slate-400">Memuat data dari po_barang...</td></tr>';
+  await loadSuplierLookup();
+
+  let bq = _supabase.from('bast_barang').select('idpo').eq('is_deleted',false);
+  if(harusFilterSppg(currentProfil)) bq = bq.eq('idsppg', getMyIdSppg(currentProfil));
+  const { data: ex } = await bq;
+  const exIds = new Set((ex||[]).map(b=>String(b.idpo||'').trim()).filter(Boolean));
+
+  let pq = _supabase.from('po_barang').select('*').eq('is_deleted',false);
+  if(harusFilterSppg(currentProfil)) pq = pq.eq('idsppg', getMyIdSppg(currentProfil));
+  const { data, error } = await pq;
+  if(error){ document.getElementById('tabelModalBastInput').innerHTML=`<tr><td colspan="15" class="p-6 text-center text-red-500">Gagal: ${esc(error.message)}</td></tr>`; return; }
+
+  const defTgl = document.getElementById('modalGlobalTanggalBast').value || '';
+  poSumberRows = filterListSppg(currentProfil, data)
+    .filter(i=>!(String(i.idpo||'').trim() && exIds.has(String(i.idpo||'').trim())))
+    .sort((a,b)=>String(b.tanggalpo||'').localeCompare(String(a.tanggalpo||'')) || String(a.nomorpo||'').localeCompare(String(b.nomorpo||'')) || String(a.idpo||'').localeCompare(String(b.idpo||'')))
+    .map((i,idx)=>{
+      const qty=parseFloat(i.quantity)||0, hr=parseFloat(i.hargasatuan)||0;
+      const jml = (i.jumlah!==null && i.jumlah!==undefined) ? (parseFloat(i.jumlah)||0) : (qty*hr);
+      return {
+        _uid:`${String(i.idpo||'po')}__${idx}`, _selected:false,
+        idpo:i.idpo||'', idsppg:i.idsppg||'', sumber_rab:i.sumber_rab||'', idrab_sumber:i.idrab_sumber||'', idmasterbarang:i.idmasterbarang||null,
+        tanggal:i.tanggal?String(i.tanggal).split('T')[0]:'', tanggalpo:i.tanggalpo?String(i.tanggalpo).split('T')[0]:'',
+        tanggalbast:defTgl, nomorpo:i.nomorpo||'', nomorbast:buatNomorBast(i.nomorpo),
+        jenisbarang:i.jenisbarang||'', kategoribarang:i.kategoribarang||'', kategorilpdh:i.kategorilpdh||'',
+        namabarang:i.namabarang||'', quantity:qty, satuan:i.satuan||'', hargasatuan:hr, jumlah:jml
+      };
+    });
+  terapkanFilterModalBast();
+}
+function closeModalTambahBast(){ document.getElementById('modalTambahBAST').classList.add('hidden'); }
+
+function terapkanFilterModalBast(){
+  const s = document.getElementById('modalDariTanggalPo').value, e = document.getElementById('modalSampaiTanggalPo').value, kw = document.getElementById('modalCariKeyword').value.toLowerCase().trim();
+  modalGridRows = poSumberRows.filter(r=>(!s||(r.tanggalpo&&r.tanggalpo>=s)) && (!e||(r.tanggalpo&&r.tanggalpo<=e)) && (!kw||[r.idpo,r.nomorpo,r.nomorbast,r.idsppg,r.jenisbarang,r.kategoribarang,r.namabarang].join(' ').toLowerCase().includes(kw)));
+  renderModalBastGrid();
+}
+function terapkanTanggalBastModal(){ const t=document.getElementById('modalGlobalTanggalBast').value||''; const vis=new Set(modalGridRows.map(r=>r._uid)); poSumberRows.forEach(r=>{ if(vis.has(r._uid)) r.tanggalbast=t; }); terapkanFilterModalBast(); }
+function kosongkanTanggalBastModal(){ document.getElementById('modalGlobalTanggalBast').value=''; terapkanTanggalBastModal(); }
+function onModalRowTanggalBastChange(uid, d){ const t=poSumberRows.find(r=>r._uid===uid); if(t) t.tanggalbast=d||''; }
+function onModalRowQuantityChange(uid, val){
+  const t = poSumberRows.find(r=>r._uid===uid);
+  if(!t) return;
+  const p = parseFloat(val), qty = (Number.isNaN(p)||p<0)?0:p;
+  t.quantity = qty; t.jumlah = qty * (parseFloat(t.hargasatuan)||0);
+  const cell = document.querySelector(`tr[data-uid="${CSS.escape(uid)}"] .modal-row-jumlah`);
+  if(cell) cell.textContent = fmtRp(t.jumlah);
+  updateModalSumNominal();
+}
+function updateModalSumNominal(){ document.getElementById('modalSumNominal').textContent = fmtRp(modalGridRows.reduce((s,r)=>s+(parseFloat(r.jumlah)||0),0)); }
+function resetFilterModalBast(){ ['modalDariTanggalPo','modalSampaiTanggalPo','modalCariKeyword'].forEach(id=>document.getElementById(id).value=''); terapkanFilterModalBast(); }
+
+function renderModalBastGrid(){
+  const tbody = document.getElementById('tabelModalBastInput');
+  if(!modalGridRows.length){ tbody.innerHTML='<tr><td colspan="15" class="p-6 text-center text-slate-400">Tidak ada data PO baru.</td></tr>'; updateModalSumNominal(); updateModalSelectionCounter(); return; }
+  updateModalSumNominal();
+  tbody.innerHTML = modalGridRows.map(r=>`<tr class="hover:bg-slate-50" data-uid="${esc(r._uid)}"><td class="p-2 text-center"><input type="checkbox" ${r._selected?'checked':''} onchange="toggleModalRowSelection('${esc(r._uid)}',this.checked)" class="modal-row-checkbox"></td><td class="p-2 font-mono font-semibold">${esc(r.idpo||'-')}</td><td class="p-2 font-mono">${esc(r.idsppg||'-')}</td><td class="p-2">${fmtTgl(r.tanggalpo)}</td><td class="p-2 font-mono font-semibold">${esc(r.nomorpo||'-')}</td><td class="p-1.5 bg-teal-50/40 border-x border-teal-100"><input type="date" value="${esc(r.tanggalbast)}" onchange="onModalRowTanggalBastChange('${esc(r._uid)}',this.value)" class="w-full px-2 py-1 border border-teal-300 rounded-md text-xs bg-white font-semibold"></td><td class="p-2 font-mono font-bold text-teal-800">${esc(r.nomorbast||'-')}</td><td class="p-2">${esc(r.jenisbarang||'-')}</td><td class="p-2">${esc(r.kategoribarang||'-')}</td><td class="p-2 font-semibold">${esc(r.namabarang||'-')}</td><td class="p-1.5 bg-teal-50/40 border-x border-teal-100"><input type="number" step="any" min="0" value="${esc(r.quantity)}" oninput="onModalRowQuantityChange('${esc(r._uid)}',this.value)" class="w-full px-2 py-1 border border-teal-300 rounded-md text-xs bg-white font-bold text-right"></td><td class="p-2">${esc(r.satuan||'-')}</td><td class="p-2 text-right">${fmtRp(r.hargasatuan)}</td><td class="p-2 text-right font-bold text-emerald-700 modal-row-jumlah">${fmtRp(r.jumlah)}</td><td class="p-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Siap BAST</span></td></tr>`).join('');
+  updateModalSelectionCounter();
+}
+function toggleModalRowSelection(uid, chk){ const t=poSumberRows.find(r=>r._uid===uid); if(t) t._selected=chk; updateModalSelectionCounter(); }
+function toggleSelectAllModal(src){ const vis=new Set(modalGridRows.map(r=>r._uid)); poSumberRows.forEach(r=>{ if(vis.has(r._uid)) r._selected=src.checked; }); renderModalBastGrid(); }
+function updateModalSelectionCounter(){
+  const sel = modalGridRows.filter(r=>r._selected);
+  document.getElementById('modalSelectedCount').textContent = sel.length;
+  document.getElementById('checkAllModalBast').checked = modalGridRows.length>0 && sel.length===modalGridRows.length;
+}
+
+async function simpanKeBastBarang(){
+  if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  const sel = modalGridRows.filter(r=>r._selected);
+  if(!sel.length){ alert('Centang minimal satu baris data untuk disimpan.'); return; }
+  if(sel.some(r=>!r.tanggalbast)){ alert('Ada baris terpilih yang belum memiliki Tanggal BAST.'); return; }
+  if(!confirm(`Simpan ${sel.length} baris data ke bast_barang?`)) return;
+
+  const uid = (await _supabase.auth.getUser()).data.user?.id || null;
+  const payloads = sel.map(r=>{
+    const qty=parseFloat(r.quantity)||0, hr=parseFloat(r.hargasatuan)||0;
+    return {
+      idpo:r.idpo||null, idsppg:harusFilterSppg(currentProfil)?getMyIdSppg(currentProfil):(r.idsppg||null),
+      sumber_rab:r.sumber_rab||null, idrab_sumber:r.idrab_sumber||null, idmasterbarang:r.idmasterbarang||null,
+      tanggal:r.tanggal||null, tanggalpo:r.tanggalpo||null, tanggalbast:r.tanggalbast,
+      nomorpo:r.nomorpo||null, nomorbast:buatNomorBast(r.nomorpo),
+      jenisbarang:r.jenisbarang||null, kategoribarang:r.kategoribarang||null, kategorilpdh:r.kategorilpdh||null,
+      namabarang:r.namabarang||null, satuan:r.satuan||null, hargasatuan:hr, quantity:qty, jumlah:qty*hr,
+      is_deleted:false, created_by:uid
+    };
+  });
+
+  const btn = document.getElementById('btnSubmitModalBast'); btn.disabled=true; btn.textContent='Menyimpan...';
+  const { error } = await _supabase.from('bast_barang').insert(payloads);
+  btn.disabled=false; btn.innerHTML=`<i class="fa-solid fa-cloud-arrow-up mr-1"></i> Simpan ke BAST Barang (<span id="modalSelectedCount">${sel.length}</span>)`;
+  if(error){ alert('Gagal menyimpan: '+error.message); return; }
+  closeModalTambahBast(); await loadBastUtama();
+  alert(`Berhasil menyimpan ${payloads.length} data ke bast_barang!`);
+}
+
+document.getElementById('btnLogout').addEventListener('click', async()=>{ sessionStorage.removeItem('lpdh_auth'); await _supabase.auth.signOut(); window.location.replace('../index.html'); });
+checkAuthAndLoad();
+</script>
+</body>
+</html>

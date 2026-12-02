@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Petugas - LPDH Yayasan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        input:focus, textarea:focus, select:focus {
+            border-color: #49c5b6 !important;
+            box-shadow: 0 0 0 2px rgba(73, 197, 182, 0.25) !important;
+            outline: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR: dirender instan dari js/sidebar.js V4, tanpa kedip -->
+    <aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col shadow-sm transition-all duration-300 ease-in-out flex-shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shadow-sm flex-shrink-0">
+            <div class="flex items-center gap-4">
+                <button type="button" onclick="toggleSidebar()" class="text-slate-500 hover:text-blue-600 transition p-2 rounded-lg hover:bg-slate-100" title="Tutup/Buka Sidebar"><i class="fa-solid fa-bars text-lg"></i></button>
+                <div class="text-base font-semibold text-slate-800">Master Petugas</div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span id="userName" class="block font-semibold text-sm text-slate-700">Memuat...</span>
+                    <span id="userRoleLabel" class="block text-xs text-slate-400">Aktif</span>
+                </div>
+                <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">U</div>
+                <button type="button" id="btnLogout" class="ml-3 text-slate-400 hover:text-red-600 transition p-2 rounded-lg" title="Keluar"><i class="fa-solid fa-right-from-bracket text-lg"></i></button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-slate-50">
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Daftar Data Petugas</h2>
+                        <p id="subtitlePetugas" class="text-xs text-slate-500">Klik pada nama petugas untuk melihat detail lengkap dan melakukan perubahan data.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                        <div id="filterSppgWrapper" class="hidden w-full sm:w-auto md:w-64">
+                            <select id="filterSppg" onchange="renderFilteredTable()" aria-label="Filter ID SPPG" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                                <option value="ALL">Semua SPPG (Semua Data)</option>
+                            </select>
+                        </div>
+                        <div class="relative flex-1 md:w-64">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input type="text" id="searchInput" oninput="renderFilteredTable()" placeholder="Cari nama, NIK, SPPG..." class="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                        </div>
+                        <button type="button" id="btnTambahPetugas" onclick="openAddModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition flex items-center gap-2 shadow-sm whitespace-nowrap"><i class="fa-solid fa-plus"></i> Tambah Petugas</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase bg-slate-50">
+                                <th class="p-3">No</th>
+                                <th class="p-3">ID SPPG</th>
+                                <th class="p-3">NIK</th>
+                                <th class="p-3">Nama Petugas</th>
+                                <th class="p-3">Jabatan</th>
+                                <th class="p-3">No. Telp</th>
+                                <th class="p-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="petugasTableBody" class="text-sm text-slate-700 divide-y divide-slate-100">
+                            <tr><td colspan="7" class="p-4 text-center text-slate-400">Memuat data dari database...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL FORM TAMBAH / EDIT -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl overflow-hidden my-8">
+            <div class="px-6 py-4 bg-[#49c5b6] text-white flex justify-between items-center">
+                <h3 id="modalTitle" class="font-bold text-base">Form Data Petugas</h3>
+                <button type="button" onclick="closeModal()" class="text-white/80 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="editForm" class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <input type="hidden" id="edit_idpetugas">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ID SPPG (idsppg) *</label>
+                        <input type="text" id="edit_idsppg" required placeholder="Contoh: SPPG-001" list="listSppg" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                        <datalist id="listSppg"></datalist>
+                        <p class="text-[11px] text-slate-400 mt-1">Ketik / pilih kode SPPG dari Master SPPG.</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">NIK / NIP (16–18 Digit)</label>
+                        <input type="text" id="edit_nik" maxlength="18" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="16–18 digit angka (NIK / NIP)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700 font-mono">
+                        <p class="text-[11px] text-slate-400 mt-1">Minimal 16 digit (NIK), maksimal 18 digit (NIP).</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Petugas *</label>
+                        <input type="text" id="edit_nama" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Jabatan</label>
+                        <select id="edit_jabatan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                            <option value="">-- Pilih Jabatan --</option>
+                            <option value="Kepala SPPG">Kepala SPPG</option>
+                            <option value="PLO Gizi">PLO Gizi</option>
+                            <option value="PLO Keuangan">PLO Keuangan</option>
+                            <option value="PIC Yayasan">PIC Yayasan</option>
+                            <option value="Asisten Lapangan">Asisten Lapangan</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat</label>
+                        <textarea id="edit_alamat" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></textarea>
+                    </div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">RT</label><input type="text" id="edit_rt" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">RW</label><input type="text" id="edit_rw" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Desa</label><input type="text" id="edit_desa" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan</label><input type="text" id="edit_kecamatan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Kabupaten</label><input type="text" id="edit_kabupaten" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Propinsi</label><input type="text" id="edit_propinsi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">No. Telepon</label><input type="text" id="edit_notelp" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">Email</label><input type="email" id="edit_email" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">TMT (Tanggal Mulai Tugas)</label><input type="date" id="edit_tmt" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div><label class="block text-xs font-semibold text-slate-600 mb-1">TST (Tanggal Selesai Tugas)</label><input type="date" id="edit_tst" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700"></div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                        <select id="edit_status" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                            <option value="Aktif">Aktif</option>
+                            <option value="Nonaktif">Nonaktif</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center pt-4 border-t border-slate-200 mt-6">
+                    <div>
+                        <button type="button" id="btnDeletePetugas" onclick="deletePetugas()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition flex items-center gap-2"><i class="fa-solid fa-trash-can"></i> Hapus</button>
+                    </div>
+                    <div class="flex gap-3">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-300 transition">Batal</button>
+                        <button type="submit" id="btnSubmitForm" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition">Simpan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/sidebar.js"></script>
+    <script>
+        let izinHalaman = { can_view: true, can_add: true, can_edit: true, can_delete: false };
+        let currentProfil = null;
+        let currentUserId = null;
+        let allPetugasList = [];
+
+        function normSppg(val) {
+            return String(val ?? '').trim().toUpperCase();
+        }
+
+        function isSuperuser(profil) {
+            return String(profil?.role || '').toLowerCase() === 'superuser';
+        }
+
+        function setFormDisabled(st) {
+            document.querySelectorAll('#editForm input, #editForm textarea, #editForm select').forEach(i => {
+                if (i.id !== 'edit_idpetugas' && i.id !== 'edit_idsppg') i.disabled = st;
+            });
+        }
+
+        async function initSppgFilterForSuperuser(profil, fallbackRows = []) {
+            const wrapper = document.getElementById('filterSppgWrapper');
+            const select = document.getElementById('filterSppg');
+            if (!wrapper || !select) return;
+
+            if (!isSuperuser(profil)) {
+                wrapper.classList.add('hidden');
+                select.value = 'ALL';
+                return;
+            }
+
+            const prevSelected = select.value || 'ALL';
+            const opsiMap = new Map();
+
+            try {
+                const { data: sppgMaster } = await _supabase.rpc('list_master_sppg');
+                (sppgMaster || []).forEach(s => {
+                    const kode = String(s.idsppg || s.id_sppg || '').trim();
+                    if (!kode) return;
+                    const nama = String(s.namasppg || s.nama_sppg || '').trim();
+                    opsiMap.set(normSppg(kode), {
+                        value: kode,
+                        label: nama ? `${kode} - ${nama}` : kode
+                    });
+                });
+            } catch (_) {
+                // Abaikan jika gagal ambil master SPPG, lanjut pakai fallback dari data
+            }
+
+            (fallbackRows || []).forEach(r => {
+                const kode = String(r.idsppg || '').trim();
+                if (!kode) return;
+                const key = normSppg(kode);
+                if (!opsiMap.has(key)) {
+                    opsiMap.set(key, { value: kode, label: kode });
+                }
+            });
+
+            const sortedOptions = Array.from(opsiMap.values()).sort((a, b) =>
+                a.label.localeCompare(b.label, 'id', { numeric: true, sensitivity: 'base' })
+            );
+
+            select.innerHTML = `<option value="ALL">Semua SPPG (Semua Data)</option>` + sortedOptions
+                .map(opt => `<option value="${opt.value}">${opt.label}</option>`)
+                .join('');
+
+            const hasPrev = Array.from(select.options).some(o => normSppg(o.value) === normSppg(prevSelected));
+            select.value = hasPrev ? prevSelected : 'ALL';
+            wrapper.classList.remove('hidden');
+        }
+
+        async function checkAuthAndLoad() {
+            const auth = await initSidebar('master_petugas');
+            if (!auth) return;
+            currentProfil = auth.profil;
+            izinHalaman = auth.izinHalaman;
+            const profil = currentProfil;
+
+            const { data: { user } } = await _supabase.auth.getUser();
+            if (user) currentUserId = user.id;
+
+            document.getElementById('userName').textContent = profil.nama || 'User';
+            document.getElementById('userAvatar').textContent = (profil.nama || 'U').charAt(0).toUpperCase();
+            document.getElementById('userRoleLabel').textContent = labelRole(profil.role);
+
+            setSubtitleSppg(profil, 'subtitlePetugas', 'Menampilkan petugas SPPG Anda');
+
+            if (!izinHalaman.can_add) document.getElementById('btnTambahPetugas').style.display = 'none';
+
+            if (profil.role === 'superuser') {
+                const { data: menunggu } = await _supabase.rpc('list_semua_user');
+                const count = (menunggu || []).filter(u => u.status === 'menunggu').length;
+                const badge = document.getElementById('badgeApprove');
+                if (badge && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            }
+            await initSppgFilterForSuperuser(profil);
+            fetchPetugasData();
+            isiDatalistSppg(profil, 'listSppg');
+        }
+
+        async function fetchPetugasData() {
+            const tbody = document.getElementById('petugasTableBody');
+            const { data, error } = await _supabase.rpc('list_master_petugas');
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-red-500">Gagal memuat data: ${error.message}</td></tr>`;
+                return;
+            }
+            const activeOnly = (data || []).filter(item => item.is_deleted !== true);
+            allPetugasList = filterListSppg(currentProfil, activeOnly);
+            if (isSuperuser(currentProfil)) {
+                await initSppgFilterForSuperuser(currentProfil, allPetugasList);
+            }
+            renderFilteredTable();
+        }
+
+        function renderFilteredTable() {
+            const tbody = document.getElementById('petugasTableBody');
+            const keyword = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+            const selectedSppg = isSuperuser(currentProfil)
+                ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
+                : 'ALL';
+
+            const list = allPetugasList.filter(item => {
+                if (isSuperuser(currentProfil) && selectedSppg && selectedSppg !== 'ALL') {
+                    if (normSppg(item.idsppg) !== selectedSppg) return false;
+                }
+                if (!keyword) return true;
+                return (
+                    (item.nama || '').toLowerCase().includes(keyword) ||
+                    (item.nik || '').toLowerCase().includes(keyword) ||
+                    (item.idsppg || '').toLowerCase().includes(keyword) ||
+                    (item.jabatan || '').toLowerCase().includes(keyword)
+                );
+            });
+
+            if (!list || list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada data petugas.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            list.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-slate-100 hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-3 text-slate-500">${index + 1}</td>
+                    <td class="p-3 text-slate-600 font-mono text-xs">${item.idsppg || '-'}</td>
+                    <td class="p-3 text-slate-600 font-mono text-xs">${item.nik || '-'}</td>
+                    <td class="p-3"><button type="button" onclick="openEditModal(${item.idpetugas})" class="text-blue-600 font-semibold hover:underline text-left">${item.nama || '-'}</button></td>
+                    <td class="p-3 text-slate-600">${item.jabatan || '-'}</td>
+                    <td class="p-3 text-slate-600">${item.notelp || '-'}</td>
+                    <td class="p-3"><span class="px-2 py-1 text-xs rounded-full ${item.status === 'Aktif' ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600'}">${item.status || 'Aktif'}</span></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openAddModal() {
+            if (!izinHalaman.can_add) { alert('Kamu tidak punya izin Tambah.'); return; }
+            document.getElementById('editForm').reset();
+            document.getElementById('edit_idpetugas').value = '';
+            document.getElementById('edit_jabatan').value = '';
+            document.getElementById('edit_status').value = 'Aktif';
+            setFormDisabled(false);
+            kunciInputIdSppg(currentProfil, 'edit_idsppg');
+            if (isSuperuser(currentProfil)) {
+                const selectedSppg = document.getElementById('filterSppg')?.value;
+                if (selectedSppg && normSppg(selectedSppg) !== 'ALL') {
+                    document.getElementById('edit_idsppg').value = selectedSppg;
+                }
+            }
+            document.getElementById('btnDeletePetugas').classList.add('hidden');
+            document.getElementById('btnSubmitForm').style.display = 'inline-block';
+            document.getElementById('btnSubmitForm').textContent = 'Simpan';
+            document.getElementById('modalTitle').textContent = 'Tambah Data Petugas Baru';
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        async function openEditModal(idpetugas) {
+            const numericId = Number(idpetugas);
+            const { data, error } = await _supabase.rpc('get_master_petugas_by_id', { p_id: numericId });
+            if (error) {
+                alert('Gagal mengambil detail data: ' + error.message);
+                console.error('Detail error get_master_petugas_by_id:', error);
+                return;
+            }
+            const d = Array.isArray(data) ? data[0] : data;
+            if (!d) {
+                alert('Data tidak ditemukan.');
+                return;
+            }
+            if (!bolehBukaDetailSppg(currentProfil, d)) {
+                alert('Kamu hanya bisa melihat petugas SPPG Anda sendiri (' + getMyIdSppg(currentProfil) + ').');
+                return;
+            }
+            document.getElementById('edit_idpetugas').value = d.idpetugas;
+            document.getElementById('edit_idsppg').value = d.idsppg || '';
+            document.getElementById('edit_nik').value = d.nik || '';
+            document.getElementById('edit_nama').value = d.nama || '';
+
+            const jabatanSelect = document.getElementById('edit_jabatan');
+            const jabatanVal = (d.jabatan || '').trim();
+            // Bersihkan opsi dinamis lama jika sebelumnya pernah ditambahkan
+            Array.from(jabatanSelect.options).forEach(opt => {
+                if (opt.dataset.legacy === 'true') opt.remove();
+            });
+            if (jabatanVal && !Array.from(jabatanSelect.options).some(o => o.value.toLowerCase() === jabatanVal.toLowerCase())) {
+                const legacyOpt = new Option(jabatanVal, jabatanVal);
+                legacyOpt.dataset.legacy = 'true';
+                jabatanSelect.add(legacyOpt);
+            }
+            const matchedOpt = Array.from(jabatanSelect.options).find(o => o.value.toLowerCase() === jabatanVal.toLowerCase());
+            jabatanSelect.value = matchedOpt ? matchedOpt.value : '';
+
+            document.getElementById('edit_alamat').value = d.alamat || '';
+            document.getElementById('edit_rt').value = d.rt || '';
+            document.getElementById('edit_rw').value = d.rw || '';
+            document.getElementById('edit_desa').value = d.desa || '';
+            document.getElementById('edit_kecamatan').value = d.kecamatan || '';
+            document.getElementById('edit_kabupaten').value = d.kabupaten || '';
+            document.getElementById('edit_propinsi').value = d.propinsi || '';
+            document.getElementById('edit_notelp').value = d.notelp || '';
+            document.getElementById('edit_email').value = d.email || '';
+            document.getElementById('edit_tmt').value = d.tmt ? d.tmt.slice(0, 10) : '';
+            document.getElementById('edit_tst').value = d.tst ? d.tst.slice(0, 10) : '';
+            document.getElementById('edit_status').value = d.status || 'Aktif';
+
+            const btnDelete = document.getElementById('btnDeletePetugas');
+            if (btnDelete) {
+                if (izinHalaman.can_delete) btnDelete.classList.remove('hidden');
+                else btnDelete.classList.add('hidden');
+            }
+
+            if (izinHalaman.can_edit) {
+                setFormDisabled(false);
+                kunciInputIdSppg(currentProfil, 'edit_idsppg');
+                if (harusFilterSppg(currentProfil)) document.getElementById('edit_idsppg').value = getMyIdSppg(currentProfil);
+                document.getElementById('btnSubmitForm').style.display = 'inline-block';
+                document.getElementById('btnSubmitForm').textContent = 'Simpan Perubahan';
+                document.getElementById('modalTitle').textContent = 'Detail & Edit Data Petugas';
+            } else {
+                setFormDisabled(true);
+                document.getElementById('edit_idsppg').disabled = true;
+                document.getElementById('btnSubmitForm').style.display = 'none';
+                document.getElementById('modalTitle').textContent = `Detail Data Petugas (${d.nama || d.idpetugas})`;
+            }
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
+
+        async function deletePetugas() {
+            if (!izinHalaman.can_delete) { alert('Kamu tidak punya izin Hapus.'); return; }
+            const idpetugas = document.getElementById('edit_idpetugas').value;
+            const nama = document.getElementById('edit_nama').value;
+            if (!idpetugas) return;
+
+            if (!confirm(`Yakin ingin menghapus data petugas "${nama}"?`)) return;
+
+            const { error: rpcErr } = await _supabase.rpc('delete_master_petugas', { p_id: Number(idpetugas) });
+            if (rpcErr) {
+                const { error: updErr } = await _supabase
+                    .from('master_petugas')
+                    .update({
+                        is_deleted: true,
+                        deleted_at: new Date().toISOString(),
+                        deleted_by: currentUserId
+                    })
+                    .eq('idpetugas', Number(idpetugas));
+
+                if (updErr) {
+                    alert('Gagal menghapus data: ' + updErr.message);
+                    return;
+                }
+            }
+
+            alert('Data petugas berhasil dihapus!');
+            closeModal();
+            fetchPetugasData();
+        }
+
+        document.getElementById('editForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const idpetugas = document.getElementById('edit_idpetugas').value;
+            if (idpetugas && !izinHalaman.can_edit) { alert('Kamu tidak punya izin Edit.'); return; }
+            if (!idpetugas && !izinHalaman.can_add) { alert('Kamu tidak punya izin Tambah.'); return; }
+
+            const nikVal = document.getElementById('edit_nik').value.trim();
+            if (nikVal && (nikVal.length < 16 || nikVal.length > 18)) {
+                alert('NIK / NIP harus terdiri dari 16 sampai 18 digit angka (atau kosongkan jika belum ada).');
+                return;
+            }
+
+            const payload = {
+                idsppg: paksaIdSppgSimpan(currentProfil, document.getElementById('edit_idsppg').value),
+                nik: nikVal || null,
+                nama: document.getElementById('edit_nama').value.trim(),
+                jabatan: document.getElementById('edit_jabatan').value.trim() || null,
+                alamat: document.getElementById('edit_alamat').value.trim() || null,
+                rt: document.getElementById('edit_rt').value.trim() || null,
+                rw: document.getElementById('edit_rw').value.trim() || null,
+                desa: document.getElementById('edit_desa').value.trim() || null,
+                kecamatan: document.getElementById('edit_kecamatan').value.trim() || null,
+                kabupaten: document.getElementById('edit_kabupaten').value.trim() || null,
+                propinsi: document.getElementById('edit_propinsi').value.trim() || null,
+                notelp: document.getElementById('edit_notelp').value.trim() || null,
+                email: document.getElementById('edit_email').value.trim() || null,
+                tmt: document.getElementById('edit_tmt').value || null,
+                tst: document.getElementById('edit_tst').value || null,
+                status: document.getElementById('edit_status').value || 'Aktif'
+            };
+
+            if (idpetugas) {
+                payload.edit_at = new Date().toISOString();
+                payload.edit_by = currentUserId;
+            } else {
+                payload.created_by = currentUserId;
+            }
+
+            const { error } = await _supabase.rpc('save_master_petugas', {
+                p_id: idpetugas ? Number(idpetugas) : null,
+                p_data: payload
+            });
+
+            if (error) { alert('Gagal simpan: ' + error.message); return; }
+            alert(idpetugas ? 'Data petugas berhasil diperbarui!' : 'Data petugas baru berhasil ditambahkan!');
+            closeModal();
+            fetchPetugasData();
+        });
+
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            sessionStorage.removeItem('lpdh_auth');
+            await _supabase.auth.signOut();
+            window.location.replace('../index.html');
+        });
+
+        checkAuthAndLoad();
+    </script>
+</body>
+</html>

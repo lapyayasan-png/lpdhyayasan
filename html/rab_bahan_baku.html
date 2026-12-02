@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAB Bahan Baku - LPDH Yayasan</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([readonly]):not(:disabled):focus,select:not([readonly]):not(:disabled):focus{border-color:#49c5b6!important;box-shadow:0 0 0 2px rgba(73,197,182,.25)!important;outline:none!important}
+.excel-grid{border-collapse:collapse!important;width:100%}
+.excel-grid th,.excel-grid td{border:1px solid #cbd5e1!important;padding:.3rem .45rem!important;vertical-align:middle!important}
+.excel-grid input.grid-input{border:none!important;background:transparent!important;width:100%;padding:.2rem .3rem;font-size:.8rem;box-shadow:none!important}
+.excel-grid input.grid-input:not([readonly]):focus{background:#fff!important;outline:2px solid #49c5b6!important;border-radius:3px}
+</style>
+</head>
+<body class="bg-slate-100 flex h-screen overflow-hidden">
+
+<!-- SIDEBAR: dirender otomatis dari js/sidebar.js V4 sesuai role -->
+<aside id="sidebar-container" class="w-72 bg-white border-r border-slate-200 flex flex-col flex-shrink-0"></aside>
+
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
+<header class="h-16 bg-white border-b flex items-center justify-between px-6 flex-shrink-0">
+<div class="flex items-center gap-4"><button type="button" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button><div class="font-semibold">RAB Bahan Baku</div></div>
+<div class="flex items-center gap-3"><div class="text-right"><span id="userName" class="block font-semibold text-sm">Memuat...</span><span id="userRoleLabel" class="block text-xs text-slate-400"></span></div><div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">U</div><button type="button" id="btnLogout"><i class="fa-solid fa-right-from-bracket"></i></button></div>
+</header>
+
+<main class="flex-1 overflow-y-auto p-6 bg-slate-50 space-y-6">
+<!-- Header & Aksi -->
+<div class="flex flex-wrap justify-between items-center gap-4">
+<div><div class="flex items-center gap-2"><h2 class="text-xl font-bold">RAB Bahan Baku</h2><span id="chipSppg" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold hidden"></span></div><p id="subtitleRab" class="text-xs text-slate-500">Kelola transaksi & input / copy-paste massal bahan baku SPPG dari Master Barang.</p></div>
+<div class="flex flex-wrap gap-2.5">
+<button id="btnBulkDelete" type="button" onclick="hapusTerpilih()" class="hidden px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold"><i class="fa-solid fa-trash-can mr-1"></i> Hapus Masal Draft (<span id="selectedCount">0</span>)</button>
+<button id="btnUbahStatus" type="button" onclick="openModalUbahStatus()" class="px-4 py-2 bg-amber-500 text-white rounded-lg text-sm font-semibold"><i class="fa-solid fa-arrows-rotate mr-1"></i> Ubah Status RAB</button>
+<button id="btnTambahRab" type="button" onclick="openModalInput()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-sm font-semibold"><i class="fa-solid fa-file-excel mr-1"></i> Input / Paste Masal</button>
+</div>
+</div>
+
+<!-- Panel Monitoring Status RAB per Tanggal -->
+<div class="bg-white border rounded-xl p-5 space-y-4">
+<div class="flex flex-wrap justify-between items-center gap-4 pb-3 border-b">
+<div class="flex items-center gap-3"><div class="w-10 h-10 rounded-lg bg-[#49c5b6]/15 text-teal-700 flex items-center justify-center"><i class="fa-solid fa-clipboard-check text-lg"></i></div><div><h3 class="text-sm font-bold">Panel Status RAB per Tanggal</h3><p class="text-xs text-slate-500">Pilih tanggal untuk melihat status RAB (Draft / Final) dan nominalnya.</p></div></div>
+<div class="flex items-center gap-2"><label class="text-xs font-semibold text-slate-600">Pilih Tanggal:</label><input type="date" id="panelTanggalStatus" onchange="updateStatusPanel()" class="px-3 py-1.5 border rounded-lg text-xs font-medium"></div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="p-4 rounded-xl bg-slate-50 border"><div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-slate-500">Status RAB Tanggal</span><span id="panelBadgeStatus" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">-</span></div><div class="mt-3"><div id="panelStatusLabel" class="text-lg font-extrabold">Belum Ada Data</div><p id="panelTanggalInfo" class="text-xs text-slate-500 mt-0.5">Tanggal: -</p></div></div>
+<div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200"><div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-amber-800">RAB Status Draft</span><span id="panelCountDraft" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">0 Data</span></div><div class="mt-3"><div id="panelNominalDraft" class="text-lg font-extrabold text-amber-900">Rp 0</div><p class="text-xs text-amber-700 mt-0.5">Total nominal status Draft</p></div></div>
+<div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200"><div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-emerald-800">RAB Status Final</span><span id="panelCountFinal" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-200 text-emerald-900">0 Data</span></div><div class="mt-3"><div id="panelNominalFinal" class="text-lg font-extrabold text-emerald-900">Rp 0</div><p class="text-xs text-emerald-700 mt-0.5">Total nominal status Final</p></div></div>
+</div>
+</div>
+
+<!-- Tabel Utama -->
+<div class="bg-white border rounded-xl overflow-hidden">
+<div class="p-4 border-b bg-slate-50/70 flex flex-wrap justify-between items-end gap-4">
+<div class="flex flex-wrap items-end gap-2.5 flex-1">
+<div id="filterSppgWrapper" class="hidden w-full sm:w-52"><label for="filterSppg" class="block text-[11px] font-semibold mb-1">Filter ID SPPG</label><select id="filterSppg" onchange="onFilterSppgChange()" class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white"><option value="ALL">Semua SPPG (Semua Data)</option></select></div>
+<div class="w-full sm:w-56"><label class="block text-[11px] font-semibold mb-1">Cari Barang / SPPG / Kategori</label><input id="filterKeyword" oninput="terapkanFilter()" placeholder="Ketik kata kunci..." class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-semibold mb-1">Status RAB</label><select id="filterStatusRab" onchange="terapkanFilter()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"><option value="">Semua Status</option><option value="Draft">Draft</option><option value="Final">Final</option></select></div>
+<div><label class="block text-[11px] font-semibold mb-1">Dari Tanggal</label><input type="date" id="filterTanggalMulai" onchange="terapkanFilter()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-semibold mb-1">Sampai Tanggal</label><input type="date" id="filterTanggalSelesai" onchange="terapkanFilter()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<button type="button" onclick="resetFilter()" title="Reset Filter" class="px-3 py-1.5 bg-white border rounded-lg text-xs"><i class="fa-solid fa-rotate-left"></i></button>
+</div>
+<div class="text-right"><span id="totalRecordInfo" class="block text-xs text-slate-500">Memuat data...</span><span id="totalSumJumlah" class="text-lg font-extrabold text-emerald-600">Rp 0</span></div>
+</div>
+
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead><tr class="border-b text-[11px] font-bold text-slate-600 uppercase bg-slate-100"><th id="thCheckbox" class="p-3 w-10 text-center" title="Pilih semua baris status Draft"><input type="checkbox" id="checkAll" onchange="toggleSelectAll(this)"></th><th class="p-3">ID RAB</th><th class="p-3">ID Barang</th><th class="p-3">ID SPPG</th><th class="p-3">Tanggal</th><th class="p-3">Nama Barang</th><th class="p-3 text-right">Qty</th><th class="p-3">Satuan</th><th class="p-3">Jenis</th><th class="p-3">Kat. Barang</th><th class="p-3">Kat. LPDH</th><th class="p-3 text-right">Harga Satuan</th><th class="p-3 text-right">Jumlah (Rp)</th><th class="p-3 text-center">Status</th><th class="p-3">Tgl Update</th></tr></thead>
+<tbody id="tabelRAB" class="text-xs divide-y"><tr><td colspan="15" class="p-6 text-center text-slate-400">Memuat data...</td></tr></tbody>
+</table>
+</div>
+</div>
+</main>
+</div>
+
+<!-- MODAL UBAH STATUS RAB -->
+<div id="modalUbahStatus" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-3 overflow-y-auto">
+<div class="bg-white rounded-xl w-full max-w-6xl overflow-hidden my-4 flex flex-col max-h-[90vh]">
+<div class="px-5 py-3.5 bg-amber-500 text-white flex justify-between items-center"><h3 class="font-bold text-sm"><i class="fa-solid fa-arrows-rotate mr-1.5"></i>Ubah Status RAB Bahan Baku</h3><button type="button" onclick="closeModalUbahStatus()">✕</button></div>
+<form id="formUbahStatus" class="p-5 space-y-4 overflow-y-auto flex-1">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-3.5 bg-slate-50 border rounded-xl items-end">
+<div><label class="block text-xs font-semibold mb-1">Tanggal RAB</label><input type="date" id="statusModalTanggal" onchange="renderModalStatusList()" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-xs font-semibold mb-1">Ubah Status Menjadi</label><select id="statusBaruTujuan" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-semibold"><option value="Final">Final</option><option value="Draft">Draft</option></select></div>
+<div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-right"><span class="block text-[11px] font-semibold text-emerald-700 uppercase">Jumlah Nominal</span><span id="modalStatusSumNominal" class="text-base font-extrabold text-emerald-800">Rp 0</span></div>
+</div>
+<div class="overflow-x-auto border rounded-lg">
+<table class="w-full text-left border-collapse">
+<thead><tr class="border-b text-[11px] font-bold uppercase bg-slate-100"><th class="p-2.5">No</th><th class="p-2.5">ID RAB</th><th class="p-2.5">ID Barang</th><th class="p-2.5">ID SPPG</th><th class="p-2.5">Tanggal</th><th class="p-2.5">Nama Barang</th><th class="p-2.5 text-right">Qty</th><th class="p-2.5">Satuan</th><th class="p-2.5 text-right">Harga</th><th class="p-2.5 text-right">Nominal</th><th class="p-2.5 text-center">Status</th></tr></thead>
+<tbody id="modalStatusTableBody" class="text-xs divide-y"></tbody>
+<tfoot><tr class="bg-slate-50 border-t-2 font-bold text-xs"><td colspan="9" class="p-3 text-right uppercase">Jumlah Keseluruhan Nominal</td><td id="modalStatusFooterNominal" class="p-3 text-right text-emerald-700">Rp 0</td><td id="modalStatusFooterCount" class="p-3 text-center">0 Baris</td></tr></tfoot>
+</table>
+</div>
+<div class="flex justify-end gap-2.5 pt-3 border-t"><button type="button" onclick="closeModalUbahStatus()" class="px-4 py-2 bg-slate-200 rounded-lg text-xs font-semibold">Batal</button><button type="submit" id="btnSimpanStatusRab" class="px-4 py-2 bg-amber-500 text-white rounded-lg text-xs font-semibold">Simpan Perubahan Status</button></div>
+</form>
+</div>
+</div>
+
+<!-- MODAL INPUT MASAL EXCEL -->
+<div id="modalTambahRAB" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-3 overflow-y-auto">
+<div class="bg-white rounded-xl w-full max-w-[96vw] overflow-hidden my-4 flex flex-col max-h-[92vh]">
+<div class="px-5 py-3.5 bg-[#49c5b6] text-white flex justify-between items-center"><h3 class="font-bold text-sm"><i class="fa-solid fa-file-excel mr-1.5"></i>Input Massal RAB Bahan Baku (Copy-Paste Excel)</h3><button type="button" onclick="closeModalInput()">✕</button></div>
+<div class="p-5 space-y-4 overflow-y-auto flex-1">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-3.5 bg-slate-50 border rounded-xl">
+<div><label class="block text-xs font-semibold mb-1">ID SPPG *</label><input id="input_idsppg" list="listSppg" placeholder="Contoh: VVJW3C8J" required oninput="validasiUlangGrid()" onchange="validasiUlangGrid()" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-mono"><datalist id="listSppg"></datalist></div>
+<div><label class="block text-xs font-semibold mb-1">Tanggal Transaksi *</label><input type="date" id="input_tanggal" required onchange="validasiUlangGrid()" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-xs font-semibold mb-1">Status RAB Awal</label><select id="input_statusrab" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-medium"><option value="Draft" selected>Draft</option><option value="Final">Final</option></select></div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+<div class="p-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Count Baris Data</span><span id="modalCountData" class="text-lg font-extrabold">0</span></div>
+<div class="p-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Sum Jumlah</span><span id="modalSumJumlah" class="text-lg font-extrabold">Rp 0</span></div>
+</div>
+<div class="flex flex-wrap justify-between items-center gap-2"><p class="text-xs text-slate-500">Isi <strong>Tanggal Transaksi</strong> dulu, lalu <strong>Paste (Ctrl+V)</strong> dari Excel di kolom <strong>Nama Barang</strong> & <strong>Quantity</strong>.</p><button type="button" onclick="tambahBarisGrid()" class="px-3 py-1 bg-slate-100 border rounded-lg text-xs font-semibold">+ Tambah Baris</button></div>
+<div class="overflow-x-auto border border-slate-300 rounded-lg max-h-[380px] overflow-y-auto">
+<table class="excel-grid text-xs">
+<thead class="bg-slate-200 sticky top-0 z-10"><tr><th class="w-9 text-center">#</th><th class="w-28">ID Barang</th><th class="w-48">Nama Barang *</th><th class="w-24">Quantity *</th><th class="w-20">Satuan</th><th class="w-28">Jenis</th><th class="w-28">Kat. Barang</th><th class="w-28">Kat. LPDH</th><th class="w-28 text-right">Harga Satuan</th><th class="w-28 text-right">Jumlah</th><th class="w-28 text-center">Tgl Update</th><th class="w-10 text-center">Hapus</th></tr></thead>
+<tbody id="excelGridBody"></tbody>
+</table>
+</div>
+</div>
+<div class="px-5 py-3.5 bg-slate-50 border-t flex justify-end gap-2.5"><button type="button" onclick="closeModalInput()" class="px-4 py-2 bg-slate-200 rounded-lg text-xs font-semibold">Batal</button><button type="button" id="btnSimpanMassal" onclick="simpanDataMassal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Simpan Semua ke Database</button></div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabaseClient.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
+let currentProfil = null, globalRAB = [], masterBarangList = [], masterSppgList = [];
+
+const ROLE_HAPUS_DRAFT = ['ka_plo_pic', 'superuser'];
+const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:2}).format(Number(v)||0);
+const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
+const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
+const normKey = v => v == null ? '' : String(v).trim().toLowerCase();
+const normSppgUpper = v => v == null ? '' : String(v).trim().toUpperCase();
+const isSuperuser = p => String(p?.role || '').trim().toLowerCase() === 'superuser';
+const isDraftRow = item => (item?.statusrab || 'Draft').trim().toLowerCase() === 'draft';
+const bolehHapusMasalDraft = () => Boolean(izinHalaman?.can_delete) || ROLE_HAPUS_DRAFT.includes(String(currentProfil?.role || '').trim().toLowerCase());
+const badgeStatus = s => (s||'Draft').toLowerCase()==='final'
+  ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Final</span>'
+  : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Draft</span>';
+
+function getSelectedSuperuserSppg(){
+  if(!isSuperuser(currentProfil)) return 'ALL';
+  return normSppgUpper(document.getElementById('filterSppg')?.value || 'ALL') || 'ALL';
+}
+
+function getActiveSppgScopeRows(rows = globalRAB){
+  const list = rows || [];
+  if(harusFilterSppg(currentProfil)){
+    return list.filter(i => normKey(i.idsppg) === normKey(getMyIdSppg(currentProfil)));
+  }
+  const sel = getSelectedSuperuserSppg();
+  if(sel && sel !== 'ALL'){
+    return list.filter(i => normSppgUpper(i.idsppg) === sel);
+  }
+  return list;
+}
+
+async function initSppgFilterForSuperuser(sppgMasterRows = [], fallbackRows = []){
+  const wrapper = document.getElementById('filterSppgWrapper');
+  const select = document.getElementById('filterSppg');
+  if(!wrapper || !select) return;
+
+  if(!isSuperuser(currentProfil)){
+    wrapper.classList.add('hidden');
+    select.value = 'ALL';
+    return;
+  }
+
+  const prevSelected = select.value || 'ALL';
+  const opsiMap = new Map();
+
+  (sppgMasterRows || []).forEach(s=>{
+    const kode = String(s.idsppg || s.id_sppg || '').trim();
+    if(!kode) return;
+    const nama = String(s.namasppg || s.nama_sppg || '').trim();
+    opsiMap.set(normSppgUpper(kode), {
+      value: kode,
+      label: nama ? `${kode} - ${nama}` : kode
+    });
+  });
+
+  (fallbackRows || []).forEach(r=>{
+    const kode = String(r.idsppg || '').trim();
+    if(!kode) return;
+    const key = normSppgUpper(kode);
+    if(!opsiMap.has(key)){
+      opsiMap.set(key, { value: kode, label: kode });
+    }
+  });
+
+  const sortedOptions = Array.from(opsiMap.values()).sort((a,b)=>
+    a.label.localeCompare(b.label, 'id', { numeric:true, sensitivity:'base' })
+  );
+
+  select.innerHTML = `<option value="ALL">Semua SPPG (Semua Data)</option>` + sortedOptions
+    .map(opt=>`<option value="${opt.value}">${opt.label}</option>`)
+    .join('');
+
+  const hasPrev = Array.from(select.options).some(o=>normSppgUpper(o.value)===normSppgUpper(prevSelected));
+  select.value = hasPrev ? prevSelected : 'ALL';
+  wrapper.classList.remove('hidden');
+}
+
+function onFilterSppgChange(){
+  updateStatusPanel();
+  terapkanFilter();
+  if(!document.getElementById('modalUbahStatus').classList.contains('hidden')){
+    renderModalStatusList();
+  }
+}
+
+function getLookupIdSppg(){
+  const rawInput = document.getElementById('input_idsppg')?.value;
+  if(harusFilterSppg(currentProfil)){
+    return getMyIdSppg(currentProfil);
+  }
+  return String(rawInput || '').trim();
+}
+
+function getFilteredMasterBarang(targetIdSppg = ''){
+  const activeSppg = normKey(targetIdSppg || getLookupIdSppg());
+  return masterBarangList.filter(item => {
+    if(item.is_deleted === true) return false;
+    if(harusFilterSppg(currentProfil)){
+      return normKey(item.idsppg) === normKey(getMyIdSppg(currentProfil));
+    }
+    if(activeSppg && item.idsppg != null && String(item.idsppg).trim() !== ''){
+      return normKey(item.idsppg) === activeSppg;
+    }
+    return true;
+  });
+}
+
+async function checkAuthAndLoad(){
+  const auth = await initSidebar('rab_bahan_baku');
+  if(!auth) return;
+  currentProfil = auth.profil; izinHalaman = auth.izinHalaman;
+  const p = currentProfil, nama = p.nama || p.email || 'User';
+
+  document.getElementById('userName').textContent = nama;
+  document.getElementById('userAvatar').textContent = nama.charAt(0).toUpperCase();
+  document.getElementById('userRoleLabel').textContent = labelRole(p.role);
+
+  if(p.idsppg){ const c=document.getElementById('chipSppg'); c.textContent='SPPG: '+p.idsppg; c.classList.remove('hidden'); }
+  if(harusFilterSppg(p)) document.getElementById('subtitleRab').textContent = `Menampilkan RAB Bahan Baku SPPG Anda (${getMyIdSppg(p)}) • Input / copy-paste massal dari Master Barang.`;
+  if(!izinHalaman.can_add) document.getElementById('btnTambahRab').style.display='none';
+  if(!izinHalaman.can_edit) document.getElementById('btnUbahStatus').style.display='none';
+  if(!bolehHapusMasalDraft()) document.getElementById('thCheckbox').style.display='none';
+
+  if(p.role==='superuser'){
+    const { data: m } = await _supabase.rpc('list_semua_user');
+    const c = (m||[]).filter(u=>u.status==='menunggu').length;
+    const b = document.getElementById('badgeApprove');
+    if(b && c>0){ b.textContent=c; b.classList.remove('hidden'); }
+  }
+
+  kunciInputIdSppg(p, 'input_idsppg');
+  await initSppgFilterForSuperuser();
+  await isiDatalistSppg(p, 'listSppg');
+
+  const today = todayJkt();
+  document.getElementById('input_tanggal').value = today;
+  document.getElementById('panelTanggalStatus').value = today;
+  document.getElementById('statusModalTanggal').value = today;
+
+  await loadMasterBarang();
+  await loadDataRAB();
+}
+
+async function loadMasterBarang(){
+  const rpc = await _supabase.rpc('list_master_barang');
+  if(!rpc.error && rpc.data){
+    masterBarangList = filterListSppg(currentProfil, rpc.data).filter(i=>i.is_deleted!==true);
+    return;
+  }
+  let q = _supabase.from('master_barang').select('*').eq('is_deleted',false);
+  if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
+  const { data } = await q;
+  masterBarangList = filterListSppg(currentProfil, data || []);
+}
+
+async function loadDataRAB(){
+  const tbody = document.getElementById('tabelRAB');
+  document.getElementById('checkAll').checked = false; updateBulkDeleteButton();
+  let q = _supabase.from('rab_bahan_baku').select('*').eq('is_deleted',false).order('tanggal',{ascending:false}).order('idrab',{ascending:false});
+  if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
+  const { data, error } = await q;
+  if(error){ tbody.innerHTML=`<tr><td colspan="15" class="p-6 text-center text-red-500">Gagal: ${error.message}</td></tr>`; updateStatusPanel(); return; }
+  globalRAB = filterListSppg(currentProfil, data);
+  if(isSuperuser(currentProfil)){
+    if(!masterSppgList.length){
+      try {
+        const { data: sppgData } = await _supabase.rpc('list_master_sppg');
+        if(sppgData) masterSppgList = sppgData;
+      } catch (_) {}
+    }
+    await initSppgFilterForSuperuser(masterSppgList, globalRAB);
+  }
+  updateStatusPanel(); terapkanFilter();
+}
+
+function updateStatusPanel(){
+  const tgl = document.getElementById('panelTanggalStatus').value;
+  const badge=document.getElementById('panelBadgeStatus'), lbl=document.getElementById('panelStatusLabel');
+  document.getElementById('panelTanggalInfo').textContent = `Tanggal: ${tgl ? fmtTgl(tgl) : '-'}`;
+  const scopedRows = getActiveSppgScopeRows(globalRAB);
+  const rows = tgl ? scopedRows.filter(i=>i.tanggal && String(i.tanggal).split('T')[0]===tgl) : [];
+  let cD=0, nD=0, cF=0, nF=0;
+  rows.forEach(i=>{ const nom=parseFloat(i.jumlah)||0; (i.statusrab||'Draft').toLowerCase()==='final' ? (cF++,nF+=nom) : (cD++,nD+=nom); });
+
+  document.getElementById('panelCountDraft').textContent = `${cD.toLocaleString('id-ID')} Data`;
+  document.getElementById('panelNominalDraft').textContent = fmtRp(nD);
+  document.getElementById('panelCountFinal').textContent = `${cF.toLocaleString('id-ID')} Data`;
+  document.getElementById('panelNominalFinal').textContent = fmtRp(nF);
+
+  if(!tgl || rows.length===0){ badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700'; badge.textContent=tgl?'Kosong':'-'; lbl.textContent=tgl?'Belum Ada Data':'Pilih Tanggal'; }
+  else if(cD>0 && cF>0){ badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800'; badge.textContent='Draft & Final'; lbl.textContent='Campuran (Draft & Final)'; }
+  else if(cF>0){ badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800'; badge.textContent='Final'; lbl.textContent='RAB Final'; }
+  else { badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800'; badge.textContent='Draft'; lbl.textContent='RAB Draft'; }
+}
+
+function terapkanFilter(){
+  const kw = document.getElementById('filterKeyword').value.toLowerCase().trim();
+  const st = document.getElementById('filterStatusRab').value.toLowerCase();
+  const s = document.getElementById('filterTanggalMulai').value, e = document.getElementById('filterTanggalSelesai').value;
+  if(s && !e){ document.getElementById('panelTanggalStatus').value=s; updateStatusPanel(); }
+
+  const scopedRows = getActiveSppgScopeRows(globalRAB);
+  const filtered = scopedRows.filter(i=>{
+    const teks = [i.namabarang,i.idsppg,i.idrab,i.jenisbarang,i.kategoribarang,i.kategorilpdh].join(' ').toLowerCase();
+    const d = i.tanggal ? String(i.tanggal).split('T')[0] : '';
+    return (!kw || teks.includes(kw)) && (!st || (i.statusrab||'Draft').toLowerCase()===st) && ((!s&&!e) || (d && (!s||d>=s) && (!e||d<=e)));
+  });
+  renderTabelUtama(filtered);
+}
+
+function resetFilter(){
+  const selSppg = document.getElementById('filterSppg');
+  if(selSppg) selSppg.value = 'ALL';
+  ['filterKeyword','filterStatusRab','filterTanggalMulai','filterTanggalSelesai'].forEach(id=>document.getElementById(id).value='');
+  updateStatusPanel();
+  terapkanFilter();
+}
+
+function renderTabelUtama(list){
+  const tbody = document.getElementById('tabelRAB');
+  document.getElementById('checkAll').checked = false;
+  if(!list || list.length===0){ tbody.innerHTML='<tr><td colspan="15" class="p-6 text-center text-slate-400">Tidak ada data RAB bahan baku.</td></tr>'; document.getElementById('totalRecordInfo').textContent='0 transaksi'; document.getElementById('totalSumJumlah').textContent='Rp 0'; updateBulkDeleteButton(); return; }
+
+  const total = list.reduce((s,i)=>s+(parseFloat(i.jumlah)||0),0);
+  document.getElementById('totalRecordInfo').textContent = `Menampilkan ${list.length} transaksi`;
+  document.getElementById('totalSumJumlah').textContent = fmtRp(total);
+
+  tbody.innerHTML = list.map(i=>{
+    const isDraft = isDraftRow(i);
+    const cb = bolehHapusMasalDraft()
+      ? (isDraft
+          ? `<td class="p-3 text-center"><input type="checkbox" value="${i.idrab}" data-status="Draft" onchange="updateBulkDeleteButton()" class="row-checkbox cursor-pointer"></td>`
+          : `<td class="p-3 text-center text-slate-300" title="Status Final tidak bisa dihapus"><i class="fa-solid fa-lock text-[11px]"></i></td>`)
+      : '<td style="display:none"></td>';
+    return `<tr class="hover:bg-slate-50">${cb}<td class="p-3 font-mono font-semibold">${i.idrab||'-'}</td><td class="p-3 font-mono">${i.idmasterbarang||'-'}</td><td class="p-3 font-mono">${i.idsppg||'-'}</td><td class="p-3">${fmtTgl(i.tanggal)}</td><td class="p-3 font-semibold">${i.namabarang||'-'}</td><td class="p-3 text-right font-medium">${Number(i.quantity||0).toLocaleString('id-ID')}</td><td class="p-3">${i.satuan||'-'}</td><td class="p-3">${i.jenisbarang||'-'}</td><td class="p-3">${i.kategoribarang||'-'}</td><td class="p-3">${i.kategorilpdh||'-'}</td><td class="p-3 text-right">${fmtRp(i.hargasatuan)}</td><td class="p-3 text-right font-bold text-emerald-700">${fmtRp(i.jumlah)}</td><td class="p-3 text-center">${badgeStatus(i.statusrab)}</td><td class="p-3 text-slate-500">${fmtTgl(i.tanggalupadateharga)}</td></tr>`;
+  }).join('');
+  updateBulkDeleteButton();
+}
+
+function toggleSelectAll(src){
+  document.querySelectorAll('.row-checkbox').forEach(cb=>{
+    if(cb.dataset.status === 'Draft') cb.checked = src.checked;
+  });
+  updateBulkDeleteButton();
+}
+
+function updateBulkDeleteButton(){
+  if(!bolehHapusMasalDraft()) return;
+  const draftCheckboxes = [...document.querySelectorAll('.row-checkbox[data-status="Draft"]')];
+  const checkedDraft = draftCheckboxes.filter(cb=>cb.checked);
+  document.getElementById('selectedCount').textContent = checkedDraft.length;
+  document.getElementById('btnBulkDelete').classList.toggle('hidden', checkedDraft.length===0);
+  document.getElementById('checkAll').checked = draftCheckboxes.length>0 && checkedDraft.length===draftCheckboxes.length;
+}
+
+async function hapusTerpilih(){
+  if(!bolehHapusMasalDraft()){ alert('Kamu tidak punya izin Hapus.'); return; }
+  const checkedDraft = [...document.querySelectorAll('.row-checkbox[data-status="Draft"]:checked')];
+  const ids = checkedDraft.map(cb=>cb.value);
+  if(ids.length===0){ alert('Hanya data berstatus Draft yang bisa dihapus masal. Data Final tidak dapat dihapus.'); return; }
+  if(!confirm(`Hapus masal ${ids.length} data RAB berstatus Draft yang dipilih? (Data Final tidak akan dihapus)`)) return;
+
+  const uid = (await _supabase.auth.getUser()).data.user?.id || null;
+  let q = _supabase.from('rab_bahan_baku')
+    .update({is_deleted:true,deleted_at:new Date().toISOString(),deleted_by:uid})
+    .in('idrab',ids)
+    .ilike('statusrab','draft');
+  if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
+  else if(getSelectedSuperuserSppg() !== 'ALL') q = q.eq('idsppg', getSelectedSuperuserSppg());
+  const { error } = await q;
+  if(error){ alert('Gagal menghapus: '+error.message); return; }
+  alert(`${ids.length} data Draft berhasil dihapus!`);
+  await loadDataRAB();
+}
+
+/* Modal Ubah Status */
+function openModalUbahStatus(){
+  if(!izinHalaman.can_edit){ alert('Kamu tidak punya izin Edit.'); return; }
+  document.getElementById('statusModalTanggal').value = document.getElementById('panelTanggalStatus').value || todayJkt();
+  renderModalStatusList();
+  document.getElementById('modalUbahStatus').classList.remove('hidden');
+}
+function closeModalUbahStatus(){ document.getElementById('modalUbahStatus').classList.add('hidden'); }
+const getRowsByDate = d => {
+  const scopedRows = getActiveSppgScopeRows(globalRAB);
+  return d ? scopedRows.filter(i=>i.tanggal && String(i.tanggal).split('T')[0]===d) : [];
+};
+
+function renderModalStatusList(){
+  const d = document.getElementById('statusModalTanggal').value, rows = getRowsByDate(d);
+  const tot = rows.reduce((s,i)=>s+(parseFloat(i.jumlah)||0),0);
+  document.getElementById('modalStatusSumNominal').textContent = fmtRp(tot);
+  document.getElementById('modalStatusFooterNominal').textContent = fmtRp(tot);
+  document.getElementById('modalStatusFooterCount').textContent = `${rows.length.toLocaleString('id-ID')} Baris`;
+  document.getElementById('modalStatusTableBody').innerHTML = rows.length===0
+    ? `<tr><td colspan="11" class="p-6 text-center text-slate-400">Tidak ada data pada tanggal ${fmtTgl(d)}.</td></tr>`
+    : rows.map((i,idx)=>`<tr class="hover:bg-slate-50"><td class="p-2.5">${idx+1}</td><td class="p-2.5 font-mono font-semibold">${i.idrab||'-'}</td><td class="p-2.5 font-mono">${i.idmasterbarang||'-'}</td><td class="p-2.5 font-mono">${i.idsppg||'-'}</td><td class="p-2.5">${fmtTgl(i.tanggal)}</td><td class="p-2.5 font-semibold">${i.namabarang||'-'}</td><td class="p-2.5 text-right">${Number(i.quantity||0).toLocaleString('id-ID')}</td><td class="p-2.5">${i.satuan||'-'}</td><td class="p-2.5 text-right">${fmtRp(i.hargasatuan)}</td><td class="p-2.5 text-right font-bold text-emerald-700">${fmtRp(i.jumlah)}</td><td class="p-2.5 text-center">${badgeStatus(i.statusrab)}</td></tr>`).join('');
+}
+
+document.getElementById('formUbahStatus').addEventListener('submit', async(e)=>{
+  e.preventDefault();
+  if(!izinHalaman.can_edit){ alert('Kamu tidak punya izin Edit.'); return; }
+  const d = document.getElementById('statusModalTanggal').value, target = document.getElementById('statusBaruTujuan').value;
+  const rows = getRowsByDate(d);
+  if(!d || rows.length===0){ alert('Tidak ada data RAB pada tanggal tersebut.'); return; }
+  const ids = rows.map(r=>r.idrab), uid = (await _supabase.auth.getUser()).data.user?.id || null;
+  let q = _supabase.from('rab_bahan_baku').update({statusrab:target,edit_at:new Date().toISOString(),edit_by:uid}).in('idrab',ids);
+  if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
+  else if(getSelectedSuperuserSppg() !== 'ALL') q = q.eq('idsppg', getSelectedSuperuserSppg());
+  const { error } = await q;
+  if(error){ alert('Gagal ubah status: '+error.message); return; }
+  document.getElementById('panelTanggalStatus').value = d;
+  closeModalUbahStatus(); await loadDataRAB();
+  alert(`Status ${ids.length} data RAB berhasil diubah menjadi ${target}!`);
+});
+
+/* Modal Input Massal Excel */
+function openModalInput(){
+  if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  document.getElementById('input_tanggal').value = todayJkt();
+  kunciInputIdSppg(currentProfil, 'input_idsppg');
+  if(isSuperuser(currentProfil) && getSelectedSuperuserSppg() !== 'ALL'){
+    document.getElementById('input_idsppg').value = document.getElementById('filterSppg')?.value || '';
+  }
+  document.getElementById('excelGridBody').innerHTML = '';
+  for(let i=0;i<10;i++) tambahBarisGrid();
+  document.getElementById('modalTambahRAB').classList.remove('hidden');
+}
+function closeModalInput(){ document.getElementById('modalTambahRAB').classList.add('hidden'); }
+
+function tambahBarisGrid(){
+  const tbody = document.getElementById('excelGridBody'), tr = document.createElement('tr');
+  tr.innerHTML = `<td class="text-center text-slate-400 font-semibold">${tbody.rows.length+1}</td><td><input class="grid-input bg-slate-50 font-mono idmasterbarang" readonly placeholder="-"></td><td><input class="grid-input namabarang" placeholder="Ketik / Paste..." oninput="autoisiBarang(this)" onpaste="handleMultiPaste(event,this,0)"></td><td><input type="number" step="any" min="0" class="grid-input quantity" placeholder="0" oninput="hitungBaris(this)" onpaste="handleMultiPaste(event,this,1)"></td><td><input class="grid-input bg-slate-50 satuan" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 jenisbarang" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 kategoribarang" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 kategorilpdh" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 text-right hargasatuan" readonly value="0"></td><td><input class="grid-input bg-slate-50 text-right font-bold text-emerald-700 jumlah" readonly value="0"></td><td><input class="grid-input bg-slate-50 text-center tanggalupdateharga" readonly placeholder="-"></td><td class="text-center"><button type="button" onclick="hapusBarisGrid(this)" class="text-red-500">✕</button></td>`;
+  tbody.appendChild(tr); updateStatistikModal();
+}
+function hapusBarisGrid(btn){ btn.closest('tr').remove(); document.querySelectorAll('#excelGridBody tr').forEach((tr,i)=>tr.cells[0].textContent=i+1); updateStatistikModal(); }
+function updateStatistikModal(){
+  let cnt=0, sum=0;
+  document.querySelectorAll('#excelGridBody tr').forEach(r=>{
+    if(r.querySelector('.namabarang').value.trim() || (parseFloat(r.querySelector('.quantity').value)||0)>0) cnt++;
+    sum += parseFloat(r.querySelector('.jumlah').value)||0;
+  });
+  document.getElementById('modalCountData').textContent = cnt.toLocaleString('id-ID');
+  document.getElementById('modalSumJumlah').textContent = fmtRp(sum);
+}
+function validasiUlangGrid(){ document.querySelectorAll('#excelGridBody tr').forEach(r=>{ const el=r.querySelector('.namabarang'); if(el.value.trim()) autoisiBarang(el); }); }
+
+function cariHargaPalingSesuai(nama, tglStr, targetIdSppg = ''){
+  if(!tglStr || !nama) return null;
+  const tgl = new Date(tglStr);
+  const candidates = getFilteredMasterBarang(targetIdSppg);
+  const list = candidates.filter(i=>normKey(i.namabarang)===normKey(nama) && (!(i.tanggalupdateharga||i.tanggalupadateharga) || new Date(i.tanggalupdateharga||i.tanggalupadateharga)<=tgl));
+  if(!list.length) return null;
+  list.sort((a,b)=>new Date(b.tanggalupdateharga||b.tanggalupadateharga||0)-new Date(a.tanggalupdateharga||a.tanggalupadateharga||0));
+  return list[0];
+}
+
+function autoisiBarang(el){
+  const r = el.closest('tr'), kw = el.value.trim().toLowerCase(), tgl = document.getElementById('input_tanggal').value, idsppg = getLookupIdSppg();
+  if(!tgl && kw){ alert('Isi Tanggal Transaksi terlebih dahulu!'); el.value=''; return; }
+  const m = cariHargaPalingSesuai(kw, tgl, idsppg);
+  if(m){
+    const th = m.tanggalupdateharga || m.tanggalupadateharga || '';
+    r.querySelector('.idmasterbarang').value = m.idmasterbarang||m.idbarang||'';
+    r.querySelector('.satuan').value = m.satuan||'';
+    r.querySelector('.jenisbarang').value = m.jenisbarang||m.jenisbelanja||'';
+    r.querySelector('.kategoribarang').value = m.kategoribarang||m.kategoribahan||'';
+    r.querySelector('.kategorilpdh').value = m.kategorilpdh||'';
+    r.querySelector('.hargasatuan').value = m.hargasatuan||0;
+    r.querySelector('.tanggalupdateharga').value = th ? String(th).split('T')[0] : '';
+    r.dataset.tanggalharga = th; hitungBaris(el);
+  } else {
+    ['.idmasterbarang','.satuan','.jenisbarang','.kategoribarang','.kategorilpdh','.tanggalupdateharga'].forEach(s=>r.querySelector(s).value='');
+    r.querySelector('.hargasatuan').value='0'; r.querySelector('.jumlah').value='0'; delete r.dataset.tanggalharga; updateStatistikModal();
+  }
+}
+
+function hitungBaris(el){
+  const r = el.closest('tr');
+  r.querySelector('.jumlah').value = (parseFloat(r.querySelector('.quantity').value)||0) * (parseFloat(r.querySelector('.hargasatuan').value)||0);
+  updateStatistikModal();
+}
+
+function handleMultiPaste(e, startEl, colIdx){
+  e.preventDefault();
+  if(!document.getElementById('input_tanggal').value){ alert('Isi Tanggal Transaksi terlebih dahulu!'); return; }
+  const lines = (e.clipboardData||window.clipboardData).getData('Text').split(/\r\n|\n/).filter(l=>l.trim());
+  let row = startEl.closest('tr'), tbody = document.getElementById('excelGridBody');
+  lines.forEach(line=>{
+    const cols = line.split('\t').map(c=>c.trim());
+    if(!row){ tambahBarisGrid(); row = tbody.rows[tbody.rows.length-1]; }
+    if(colIdx===0){
+      if(cols[0]){ const n=row.querySelector('.namabarang'); n.value=cols[0]; autoisiBarang(n); }
+      if(cols[1]){ const q=row.querySelector('.quantity'); q.value=cols[1].replace(/\./g,'').replace(',','.'); hitungBaris(q); }
+    } else if(cols[0]){
+      const q=row.querySelector('.quantity'); q.value=cols[0].replace(/\./g,'').replace(',','.'); hitungBaris(q);
+    }
+    row = row.nextElementSibling;
+  });
+  updateStatistikModal();
+}
+
+async function simpanDataMassal(){
+  if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  const idsppg = paksaIdSppgSimpan(currentProfil, document.getElementById('input_idsppg').value);
+  const tgl = document.getElementById('input_tanggal').value, statusRab = document.getElementById('input_statusrab').value||'Draft';
+  if(!idsppg || !tgl){ alert('ID SPPG dan Tanggal Transaksi wajib diisi!'); return; }
+
+  const rows = [...document.querySelectorAll('#excelGridBody tr')], payload = [];
+  const uid = (await _supabase.auth.getUser()).data.user?.id || null;
+
+  for(const [idx,r] of rows.entries()){
+    const nama = r.querySelector('.namabarang').value.trim(), qty = parseFloat(r.querySelector('.quantity').value)||0;
+    if(!nama && qty===0) continue;
+    if(!nama || qty<=0){ alert(`Baris ke-${idx+1}: Nama Barang dan Quantity wajib diisi!`); return; }
+    const satuan = r.querySelector('.satuan').value.trim(), harga = parseFloat(r.querySelector('.hargasatuan').value)||0;
+    if(!satuan || harga<=0){ alert(`Baris ke-${idx+1} (${nama}): Barang tidak ditemukan di master_barang atau harga 0.`); return; }
+    payload.push({
+      idmasterbarang: r.querySelector('.idmasterbarang').value.trim()||null, idsppg, tanggal: tgl,
+      jenisbarang: r.querySelector('.jenisbarang').value.trim()||null, kategoribarang: r.querySelector('.kategoribarang').value.trim()||null,
+      kategorilpdh: r.querySelector('.kategorilpdh').value.trim()||null, namabarang: nama, satuan, hargasatuan: harga,
+      tanggalupadateharga: r.dataset.tanggalharga ? String(r.dataset.tanggalharga).split('T')[0] : null,
+      quantity: qty, jumlah: qty*harga, statusrab: statusRab, is_deleted: false, created_by: uid
+    });
+  }
+  if(!payload.length){ alert('Tidak ada data valid untuk disimpan.'); return; }
+
+  const btn = document.getElementById('btnSimpanMassal'); btn.disabled=true; btn.textContent='Menyimpan...';
+  const { error } = await _supabase.from('rab_bahan_baku').insert(payload);
+  btn.disabled=false; btn.textContent='Simpan Semua ke Database';
+  if(error){ alert('Gagal menyimpan: '+error.message); return; }
+
+  document.getElementById('panelTanggalStatus').value = tgl;
+  closeModalInput(); await loadDataRAB();
+  alert(`Berhasil menyimpan ${payload.length} data RAB bahan baku!`);
+}
+
+document.getElementById('btnLogout').addEventListener('click', async()=>{ sessionStorage.removeItem('lpdh_auth'); await _supabase.auth.signOut(); window.location.replace('../index.html'); });
+checkAuthAndLoad();
+</script>
+</body>
+</html>
