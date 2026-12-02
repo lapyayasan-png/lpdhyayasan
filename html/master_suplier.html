@@ -88,14 +88,18 @@ let currentProfil = null, currentIdSppg = '';
 function normalizeKey(k){ return k==null?'':String(k).trim(); }
 function normSppg(k){ return normalizeKey(k).toUpperCase(); }
 function isSuperuser(){ return currentProfil && currentProfil.role === 'superuser'; }
+function hasAllSppgAccess(){
+  const role = currentProfil && currentProfil.role;
+  return role === 'superuser' || role === 'admin';
+}
 
-async function initSppgFilterForSuperuser(sppgMasterRows = [], fallbackRows = []){
+async function initSppgFilterForAllAccess(sppgMasterRows = [], fallbackRows = []){
   const wrapper = document.getElementById('filterSppgWrapper');
   const select = document.getElementById('filterSppg');
   const searchWrap = document.getElementById('searchTokoWrapper');
   if(!wrapper || !select) return;
 
-  if(!isSuperuser()){
+  if(!hasAllSppgAccess()){
     wrapper.classList.add('hidden');
     if(searchWrap){
       searchWrap.classList.remove('md:col-span-4');
@@ -159,7 +163,7 @@ async function checkAuthAndLoad(){
   document.getElementById('userName').textContent = displayName;
   document.getElementById('userAvatar').textContent = displayName.charAt(0).toUpperCase();
   const roleText = {superuser:'Superuser',admin:'Admin',ka_plo_pic:'KA PLO / PIC',asistenlapangan:'Asisten Lapangan'}[profil.role] || 'Aktif';
-  document.getElementById('userRoleLabel').textContent = (!isSuperuser() && currentIdSppg) ? `${roleText} (${currentIdSppg})` : roleText;
+  document.getElementById('userRoleLabel').textContent = (!hasAllSppgAccess() && currentIdSppg) ? `${roleText} (${currentIdSppg})` : roleText;
 
   if(!izinHalaman.can_add) document.getElementById('btnTambahSuplier').style.display='none';
   if(!izinHalaman.can_delete) document.getElementById('thCheckbox').style.display='none';
@@ -170,20 +174,20 @@ async function checkAuthAndLoad(){
     const b = document.getElementById('badgeApprove');
     if(b && c>0){ b.textContent=c; b.classList.remove('hidden'); }
   }
-  await initSppgFilterForSuperuser();
+  await initSppgFilterForAllAccess();
   await fetchSuplierData(); loadSppgOptions();
 }
 async function loadSppgOptions(){
   const { data } = await _supabase.rpc('list_master_sppg');
   const dl = document.getElementById('listSppg');
-  const filteredSppg = (!isSuperuser() && currentIdSppg)
+  const filteredSppg = (!hasAllSppgAccess() && currentIdSppg)
     ? (data || []).filter(s => normalizeKey(s.idsppg) === currentIdSppg)
     : (data || []);
   if(dl){
     dl.innerHTML = filteredSppg.map(s=>`<option value="${s.idsppg||''}">${s.namasppg||''}</option>`).join('');
   }
-  if(isSuperuser()){
-    await initSppgFilterForSuperuser(data || [], allSuplierData);
+  if(hasAllSppgAccess()){
+    await initSppgFilterForAllAccess(data || [], allSuplierData);
   }
 }
 async function fetchSuplierData(){
@@ -192,11 +196,11 @@ async function fetchSuplierData(){
   const { data, error } = await _supabase.rpc('list_master_suplier');
   if(error){ tbody.innerHTML=`<tr><td colspan="8" class="p-4 text-center text-red-500">Gagal: ${error.message}</td></tr>`; return; }
   const rows = data || [];
-  allSuplierData = (!isSuperuser() && currentIdSppg)
+  allSuplierData = (!hasAllSppgAccess() && currentIdSppg)
     ? rows.filter(item => normalizeKey(item.idsppg) === currentIdSppg)
     : rows;
-  if(isSuperuser()){
-    await initSppgFilterForSuperuser([], allSuplierData);
+  if(hasAllSppgAccess()){
+    await initSppgFilterForAllAccess([], allSuplierData);
   }
   filterData(); populateDatalist(allSuplierData);
 }
@@ -222,13 +226,13 @@ function updateSummaryCards(data){
   document.getElementById('statTotalNib').textContent=data.filter(i=>i.nib && String(i.nib).trim()!=='').length.toLocaleString('id-ID');
 }
 function filterData(){
-  const selectedSppg = isSuperuser()
+  const selectedSppg = hasAllSppgAccess()
     ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
     : 'ALL';
   const kw=document.getElementById('searchNamaToko').value.toLowerCase();
   const s=document.getElementById('filterStartDate').value, e=document.getElementById('filterEndDate').value;
   const filtered=allSuplierData.filter(item=>{
-    if(isSuperuser() && selectedSppg && selectedSppg !== 'ALL'){
+    if(hasAllSppgAccess() && selectedSppg && selectedSppg !== 'ALL'){
       if(normSppg(item.idsppg) !== selectedSppg) return false;
     }
     const m=(item.namatoko||'').toLowerCase().includes(kw) || (item.idsppg||'').toLowerCase().includes(kw);
@@ -264,7 +268,7 @@ function setFormDisabled(st){
     if(i.id!=='edit_idsuplier') i.disabled=st;
   });
   const sppgInput = document.getElementById('edit_idsppg');
-  if(!st && !isSuperuser() && currentIdSppg){
+  if(!st && !hasAllSppgAccess() && currentIdSppg){
     sppgInput.readOnly = true;
     sppgInput.classList.add('bg-slate-100');
   } else {
@@ -277,9 +281,9 @@ function openAddModal(){
   isEditMode=false;
   document.getElementById('editForm').reset();
   document.getElementById('edit_idsuplier').value='';
-  if(!isSuperuser() && currentIdSppg){
+  if(!hasAllSppgAccess() && currentIdSppg){
     document.getElementById('edit_idsppg').value=currentIdSppg;
-  } else if(isSuperuser()){
+  } else if(hasAllSppgAccess()){
     const selSppg = document.getElementById('filterSppg')?.value;
     if(selSppg && normSppg(selSppg) !== 'ALL'){
       document.getElementById('edit_idsppg').value = selSppg;
@@ -296,7 +300,7 @@ async function openViewModal(idsuplier){
   if(error||!data){ alert('Gagal ambil detail.'); return; }
   const d=Array.isArray(data)?data[0]:data;
   if(!d){ alert('Data tidak ditemukan.'); return; }
-  if(!isSuperuser() && currentIdSppg && normalizeKey(d.idsppg) !== currentIdSppg){
+  if(!hasAllSppgAccess() && currentIdSppg && normalizeKey(d.idsppg) !== currentIdSppg){
     alert('Data suplier ini bukan milik SPPG kamu.');
     return;
   }
@@ -338,7 +342,7 @@ function onNamaTokoChange(val){
   if(!izinHalaman.can_edit && document.getElementById('edit_idsuplier').value) return;
   const f=allSuplierData.find(i=>i.namatoko && i.namatoko.toLowerCase()===val.toLowerCase());
   if(f){
-    document.getElementById('edit_idsppg').value=(!isSuperuser() && currentIdSppg) ? currentIdSppg : (f.idsppg||'');
+    document.getElementById('edit_idsppg').value=(!hasAllSppgAccess() && currentIdSppg) ? currentIdSppg : (f.idsppg||'');
     document.getElementById('edit_namapemilik').value=f.namapemilik||'';
     document.getElementById('edit_nib').value=f.nib||'';
     document.getElementById('edit_alamat').value=f.alamat||'';
@@ -362,7 +366,7 @@ document.getElementById('editForm').addEventListener('submit', async(e)=>{
   const id = document.getElementById('edit_idsuplier').value;
   if(id && !izinHalaman.can_edit){ alert('Kamu tidak punya izin Edit.'); return; }
   if(!id && !izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
-  const targetIdSppg = (!isSuperuser() && currentIdSppg) ? currentIdSppg : document.getElementById('edit_idsppg').value;
+  const targetIdSppg = (!hasAllSppgAccess() && currentIdSppg) ? currentIdSppg : document.getElementById('edit_idsppg').value;
   const payload={ idsppg:targetIdSppg, namatoko:document.getElementById('edit_namatoko').value, namapemilik:document.getElementById('edit_namapemilik').value||null, nib:document.getElementById('edit_nib').value||null, alamat:document.getElementById('edit_alamat').value||null, rt:document.getElementById('edit_rt').value||null, rw:document.getElementById('edit_rw').value||null, desa:document.getElementById('edit_desa').value||null, kecamatan:document.getElementById('edit_kecamatan').value||null, kabupaten:document.getElementById('edit_kabupaten').value||null, propinsi:document.getElementById('edit_propinsi').value||null, notelp:document.getElementById('edit_notelp').value||null, e_mail:document.getElementById('edit_e_mail').value||null, namabank:document.getElementById('edit_namabank').value||null, nomorrekening:document.getElementById('edit_nomorrekening').value||null, namadirekening:document.getElementById('edit_namadirekening').value||null, tanggalupdatesuplier:document.getElementById('edit_tanggalupdatesuplier').value||null };
   // Coba kirim p_id dulu (buat Edit), kalo RPC lu cuma terima p_data, fallback ke p_data aja
   let { error } = await _supabase.rpc('save_master_suplier',{p_id: id?String(id):null, p_data:payload});
