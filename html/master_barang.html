@@ -42,7 +42,7 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 <div class="md:col-span-3"><label class="block text-xs font-semibold mb-1">Dari Tanggal Update</label><input type="date" id="filterStartDate" onchange="filterData()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></div>
 <div class="md:col-span-3"><label class="block text-xs font-semibold mb-1">Sampai Tanggal Update</label><input type="date" id="filterEndDate" onchange="filterData()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></div>
 </div>
-<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b text-xs uppercase bg-slate-50 text-slate-500"><th id="thCheckbox" class="p-3 w-10 text-center"><input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)"></th><th class="p-3">No</th><th class="p-3">ID Barang</th><th class="p-3">Nama Barang</th><th class="p-3">Suplier</th><th class="p-3">Kategori LPDH</th><th class="p-3">Satuan</th><th class="p-3 text-right">Harga Satuan</th><th class="p-3 text-center">Tgl Update</th></tr></thead><tbody id="barangTableBody" class="text-sm divide-y"><tr><td colspan="9" class="p-4 text-center text-slate-400">Memuat...</td></tr></tbody></table></div>
+<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b text-xs uppercase bg-slate-50 text-slate-500"><th id="thCheckbox" class="p-3 w-10 text-center"><input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)"></th><th class="p-3">No</th><th class="p-3">ID Barang</th><th class="p-3">Kode SPPG</th><th class="p-3">Nama Barang</th><th class="p-3">Suplier</th><th class="p-3">Kategori LPDH</th><th class="p-3">Satuan</th><th class="p-3 text-right">Harga Satuan</th><th class="p-3 text-center">Tgl Update</th></tr></thead><tbody id="barangTableBody" class="text-sm divide-y"><tr><td colspan="10" class="p-4 text-center text-slate-400">Memuat...</td></tr></tbody></table></div>
 </div>
 </div>
 </main>
@@ -198,7 +198,7 @@ async function fetchBarangData(){
   const tbody=document.getElementById('barangTableBody');
   document.getElementById('selectAllCheckbox').checked=false; updateBulkDeleteButton();
   const { data, error } = await _supabase.rpc('list_master_barang');
-  if(error){ tbody.innerHTML=`<tr><td colspan="9" class="p-4 text-center text-red-500">Gagal: ${error.message}</td></tr>`; return; }
+  if(error){ tbody.innerHTML=`<tr><td colspan="10" class="p-4 text-center text-red-500">Gagal: ${error.message}</td></tr>`; return; }
   const rows = data || [];
   allBarangData = (!isSuperuser() && currentIdSppg)
     ? rows.filter(item => normalizeKey(item.idsppg) === currentIdSppg)
@@ -222,13 +222,13 @@ function resolveNamaSuplier(idsuplier){
 function renderTable(data){
   const tbody=document.getElementById('barangTableBody');
   document.getElementById('selectAllCheckbox').checked=false;
-  if(!data||data.length===0){ tbody.innerHTML=`<tr><td colspan="9" class="p-4 text-center text-slate-400">Tidak ada data</td></tr>`; updateBulkDeleteButton(); return; }
+  if(!data||data.length===0){ tbody.innerHTML=`<tr><td colspan="10" class="p-4 text-center text-slate-400">Tidak ada data</td></tr>`; updateBulkDeleteButton(); return; }
   tbody.innerHTML='';
   data.forEach((item,index)=>{
     const tr=document.createElement('tr'); tr.className='border-b hover:bg-slate-50';
     const harga=item.hargasatuan ? Number(item.hargasatuan).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}) : 'Rp 0';
     const cb = izinHalaman.can_delete ? `<td class="p-3 text-center"><input type="checkbox" value="${item.idmasterbarang}" onchange="updateBulkDeleteButton()" class="row-checkbox"></td>` : `<td style="display:none"></td>`;
-    tr.innerHTML=`${cb}<td class="p-3 text-slate-500">${index+1}</td><td class="p-3 font-mono text-xs font-semibold">${item.idmasterbarang||'-'}</td><td class="p-3"><button onclick="openViewModal('${item.idmasterbarang}')" class="text-blue-700 font-bold hover:underline">${item.namabarang||'-'}</button></td><td class="p-3 font-bold text-emerald-700">${resolveNamaSuplier(item.idsuplier)}</td><td class="p-3">${item.kategorilpdh||'-'}</td><td class="p-3">${item.satuan||'-'}</td><td class="p-3 text-right font-bold text-amber-700">${harga}</td><td class="p-3 text-center font-bold text-purple-700 text-xs">${item.tanggalupadateharga?String(item.tanggalupadateharga).slice(0,10):'-'}</td>`;
+    tr.innerHTML=`${cb}<td class="p-3 text-slate-500">${index+1}</td><td class="p-3 font-mono text-xs font-semibold">${item.idmasterbarang||'-'}</td><td class="p-3 font-mono text-xs font-semibold text-cyan-700">${item.idsppg||'-'}</td><td class="p-3"><button onclick="openViewModal('${item.idmasterbarang}')" class="text-blue-700 font-bold hover:underline">${item.namabarang||'-'}</button></td><td class="p-3 font-bold text-emerald-700">${resolveNamaSuplier(item.idsuplier)}</td><td class="p-3">${item.kategorilpdh||'-'}</td><td class="p-3">${item.satuan||'-'}</td><td class="p-3 text-right font-bold text-amber-700">${harga}</td><td class="p-3 text-center font-bold text-purple-700 text-xs">${item.tanggalupadateharga?String(item.tanggalupadateharga).slice(0,10):'-'}</td>`;
     tbody.appendChild(tr);
   });
   updateBulkDeleteButton();
