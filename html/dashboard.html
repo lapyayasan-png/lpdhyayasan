@@ -165,6 +165,8 @@ input[type=date]{ border:1px solid #e5e7eb; border-radius:8px; padding:6px 8px; 
 <script src="../js/sidebar.js"></script>
 <script>
 let PROFIL=null, TGL_AWAL=null, TGL_AKHIR=null;
+let isLoggingOut = false;
+
 function rupiah(n){ return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n||0); }
 function todayID(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function num(v){ return Number(v||0)||0; }
@@ -184,14 +186,44 @@ function isFinal(row){
   const vals=[row.status, row.statusrab, row.status_rab, row.statusrabbahanbaku, row.keterangan].map(v=>String(v||'').toLowerCase());
   if(vals.some(v=>['final','disetujui','approve','approved','selesai','lunas'].includes(v))) return true;
   if(vals.some(v=>['draft','diajukan','menunggu','belum','pengajuan'].includes(v))) return false;
-  // Kalo nggak ada status, cek ada jumlah final / tanggal final
   if(row.totalfinal!=null || row.jumlahfinal!=null) return true;
   return false;
 }
 function ambilNilaiRAB(row){
-  // Coba semua kemungkinan nama kolom nilai
   return num(row.jumlah||row.total||row.totalharga||row.totalhargapaket||row.nominal||row.nilai||row.harga||row.subtotal||0);
 }
+
+async function logoutDanKeLogin(){
+  if (isLoggingOut) return;
+  isLoggingOut = true;
+  sessionStorage.removeItem('lpdh_auth');
+  if (typeof _supabase !== 'undefined') {
+    try {
+      await _supabase.auth.signOut({ scope: 'local' });
+    } catch (e) {
+      try { await _supabase.auth.signOut(); } catch (_) {}
+    }
+  }
+  window.location.replace('../index.html');
+}
+
+function isBackForwardNavigation(event){
+  const navEntries = performance.getEntriesByType ? performance.getEntriesByType('navigation') : [];
+  return Boolean((event && event.persisted) || (navEntries.length > 0 && navEntries[0].type === 'back_forward'));
+}
+
+// Tangkap saat kembali ke dashboard lewat Back/Forward (termasuk bfcache)
+window.addEventListener('pageshow', async (event) => {
+  if (isBackForwardNavigation(event)) {
+    await logoutDanKeLogin();
+  }
+});
+
+// Tangkap saat tombol Back ditekan saat berada di dashboard
+window.addEventListener('popstate', async () => {
+  await logoutDanKeLogin();
+});
+
 async function loadRAB(profil){
   const configs=[
     {table:'rab_bahan_baku', rpc:'list_rab_bahan_baku', prefix:'rabBaku', warna:'#2EC4B6'},
@@ -206,9 +238,7 @@ async function loadRAB(profil){
       if(!rpcErr && rpcData) list=rpcData;
       else { let q=_supabase.from(cfg.table).select('*'); if(harusFilterSppg(profil)) q=q.eq('idsppg', getMyIdSppg(profil)); const {data:tb}=await q; list=tb||[]; }
     }catch(e){ list=[]; }
-    // Filter SPPG kalo dari RPC
     list=filterListSppg(profil, list);
-    // Filter tanggal
     const filtered=list.filter(x=>{
       const t=(x.tanggal||x.created_at||x.tanggalrab||'').toString().slice(0,10);
       if(!t) return true; return dalamPeriode(t);
@@ -225,14 +255,11 @@ async function loadRAB(profil){
     document.getElementById(cfg.prefix+'CountDraft').textContent=cntDraft;
     document.getElementById(cfg.prefix+'Persen').textContent=persen+'%';
     document.getElementById('bar'+cfg.prefix.slice(3)).style.width=persen+'%';
-    // Donut id: donutBaku / donutOp / donutIns
     const donutId = cfg.prefix==='rabBaku' ? 'donutBaku' : cfg.prefix==='rabOp' ? 'donutOp' : 'donutIns';
     setDonut(donutId, persen, cfg.warna);
-    // Buat perbandingan
     document.getElementById(cfg.prefix+'Final2').textContent=rupiah(sumFinal);
     totals.final+=sumFinal; totals.draft+=sumDraft; totals.items.push({label:cfg.prefix, final:sumFinal, draft:sumDraft, warna:cfg.warna});
   }
-  // Grafik gabungan + perbandingan bar
   const maxFinal=Math.max(...totals.items.map(i=>i.final),1);
   totals.items.forEach((it, idx)=>{
     const barId = idx===0 ? 'barBaku2' : idx===1 ? 'barOp2' : 'barIns2';
@@ -240,13 +267,18 @@ async function loadRAB(profil){
   });
   document.getElementById('rabTotalFinal').textContent=rupiah(totals.final);
   document.getElementById('rabTotalDraft').textContent=rupiah(totals.draft);
-  // Mini bar chart 3 kolom: Draft vs Final per jenis
   const maxAll=Math.max(...totals.items.flatMap(i=>[i.final,i.draft]),1);
   document.getElementById('grafikRABGabungan').innerHTML = totals.items.map(it=>`
     <div class="flex gap-1 items-end flex-1 justify-center"><div style="height:${Math.max(6,Math.round(it.draft/maxAll*100))}%; background:#E5E7EB; width:14px"></div><div style="height:${Math.max(6,Math.round(it.final/maxAll*100))}%; background:${it.warna}; width:14px"></div></div>
   `).join('');
 }
+
 async function checkAuthAndLoad(){
+  if (isBackForwardNavigation(null)) {
+    await logoutDanKeLogin();
+    return;
+  }
+
   const auth=await initSidebar('dashboard'); if(!auth) return;
   PROFIL=auth.profil; const profil=auth.profil;
   const n=profil.nama||profil.email||'User';
@@ -259,7 +291,13 @@ async function checkAuthAndLoad(){
   if(profil.role==='superuser'){ const {data}=await _supabase.rpc('list_semua_user'); const c=(data||[]).filter(u=>u.status==='menunggu').length; const b=document.getElementById('badgeApprove'); if(b&&c>0){ b.textContent=c; b.classList.remove('hidden'); } }
   renderQuickMenu(profil.role);
   await loadHeaderSppg(profil); await loadSemua(profil);
+
+  // Pasang anchor state agar tombol Back saat berada di dashboard memicu popstate -> logout
+  if (window.history && window.history.pushState) {
+    window.history.pushState({ lpdhGuard: 'dashboard' }, '', window.location.href);
+  }
 }
+
 function terapkanFilter(){ TGL_AWAL=document.getElementById('filterTglAwal').value||null; TGL_AKHIR=document.getElementById('filterTglAkhir').value||null; document.getElementById('chipPeriode').textContent=(TGL_AWAL&&TGL_AKHIR)?`${TGL_AWAL} s/d ${TGL_AKHIR}`:'Semua'; document.getElementById('kpmUpdateLabel').textContent=(TGL_AWAL&&TGL_AKHIR)?`${TGL_AWAL} s/d ${TGL_AKHIR}`:'Semua'; loadSemua(PROFIL); }
 function resetFilter(){ TGL_AWAL=todayID(); TGL_AKHIR=todayID(); document.getElementById('filterTglAwal').value=TGL_AWAL; document.getElementById('filterTglAkhir').value=TGL_AKHIR; document.getElementById('chipPeriode').textContent='Hari Ini'; document.getElementById('kpmUpdateLabel').textContent='Hari Ini'; loadSemua(PROFIL); }
 async function loadHeaderSppg(profil){
@@ -326,7 +364,7 @@ function renderQuickMenu(role){
   const list=all.filter(m=>m.roles.includes(role));
   document.getElementById('quickMenu').innerHTML=list.map(m=>`<a href="${m.href}" class="border rounded-lg p-2.5 hover:shadow-md block bg-white"><div class="w-8 h-8 rounded-lg ${m.color} flex items-center justify-center mb-1.5 text-sm"><i class="fa-solid ${m.icon}"></i></div><p class="text-xs font-semibold">${m.label}</p></a>`).join('');
 }
-document.getElementById('btnLogout').addEventListener('click', async()=>{ sessionStorage.removeItem('lpdh_auth'); await _supabase.auth.signOut(); window.location.replace('../index.html'); });
+document.getElementById('btnLogout').addEventListener('click', logoutDanKeLogin);
 checkAuthAndLoad();
 </script>
 </body>
