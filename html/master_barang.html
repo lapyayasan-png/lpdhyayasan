@@ -78,6 +78,7 @@ let izinHalaman = { can_view:true, can_add:true, can_edit:false, can_delete:true
 let allBarangData = [], allSuplierList = [], suplierMap = {};
 let currentProfil = null, currentIdSppg = '';
 function normalizeKey(k){ return k==null?'':String(k).trim(); }
+function normId(k){ return normalizeKey(k).toLowerCase(); }
 function normSppg(k){ return normalizeKey(k).toUpperCase(); }
 function isSuperuser(){ return currentProfil && currentProfil.role === 'superuser'; }
 function hasAllSppgAccess(){
@@ -174,7 +175,7 @@ async function loadSppgOptions(){
   const { data } = await _supabase.rpc('list_master_sppg');
   const dl = document.getElementById('listSppg');
   const filteredSppg = (!hasAllSppgAccess() && currentIdSppg)
-    ? (data || []).filter(s => normalizeKey(s.idsppg) === currentIdSppg)
+    ? (data || []).filter(s => normSppg(s.idsppg) === normSppg(currentIdSppg))
     : (data || []);
   if(dl){
     dl.innerHTML = filteredSppg.map(s=>`<option value="${s.idsppg||''}">${s.namasppg||''}</option>`).join('');
@@ -188,13 +189,21 @@ async function fetchSuplierList(){
   if(error) return;
   if(data){
     const filteredSup = (!hasAllSppgAccess() && currentIdSppg)
-      ? data.filter(s => !s.idsppg || normalizeKey(s.idsppg) === currentIdSppg)
+      ? data.filter(s => !s.idsppg || normSppg(s.idsppg) === normSppg(currentIdSppg))
       : data;
     filteredSup.sort((a,b)=>(a.namatoko||'').toLowerCase().localeCompare((b.namatoko||'').toLowerCase()));
     allSuplierList=filteredSup; suplierMap={};
     const sel=document.getElementById('edit_namasuplier_select');
     sel.innerHTML='<option value="">-- Pilih Nama Suplier --</option>';
-    filteredSup.forEach(sup=>{ const nama=sup.namatoko||sup.idsuplier; suplierMap[normalizeKey(sup.idsuplier)]=nama; const o=document.createElement('option'); o.value=sup.idsuplier; o.textContent=`${nama} (${sup.idsuplier})`; sel.appendChild(o); });
+    filteredSup.forEach(sup=>{
+      const idVal = normalizeKey(sup.idsuplier);
+      const nama = sup.namatoko || idVal;
+      if(idVal) suplierMap[normId(idVal)] = nama;
+      const o=document.createElement('option');
+      o.value = idVal;
+      o.textContent = `${nama} (${idVal})`;
+      sel.appendChild(o);
+    });
   }
 }
 function onSuplierSelectChange(id){ document.getElementById('edit_idsuplier').value=id||''; }
@@ -205,7 +214,7 @@ async function fetchBarangData(){
   if(error){ tbody.innerHTML=`<tr><td colspan="10" class="p-4 text-center text-red-500">Gagal: ${error.message}</td></tr>`; return; }
   const rows = data || [];
   allBarangData = (!hasAllSppgAccess() && currentIdSppg)
-    ? rows.filter(item => normalizeKey(item.idsppg) === currentIdSppg)
+    ? rows.filter(item => normSppg(item.idsppg) === normSppg(currentIdSppg))
     : rows;
   if(hasAllSppgAccess()){
     await initSppgFilterForAllAccess([], allBarangData);
@@ -218,9 +227,9 @@ function populateDatalist(data){
 }
 function resolveNamaSuplier(idsuplier){
   if(!idsuplier) return '-';
-  const k=normalizeKey(idsuplier);
+  const k=normId(idsuplier);
   if(suplierMap[k]) return suplierMap[k];
-  const f=allSuplierList.find(s=>normalizeKey(s.idsuplier)===k);
+  const f=allSuplierList.find(s=>normId(s.idsuplier)===k);
   return f ? (f.namatoko||f.idsuplier) : idsuplier;
 }
 function renderTable(data){
@@ -324,7 +333,7 @@ async function openViewModal(idmasterbarang){
   if(error||!data){ alert('Gagal ambil detail.'); return; }
   const d=Array.isArray(data)?data[0]:data;
   if(!d){ alert('Data tidak ditemukan.'); return; }
-  if(!hasAllSppgAccess() && currentIdSppg && normalizeKey(d.idsppg) !== currentIdSppg){
+  if(!hasAllSppgAccess() && currentIdSppg && normSppg(d.idsppg) !== normSppg(currentIdSppg)){
     alert('Data barang ini bukan milik SPPG kamu.');
     return;
   }
@@ -334,12 +343,21 @@ async function openViewModal(idmasterbarang){
   const sel=document.getElementById('edit_namasuplier_select'), txt=document.getElementById('edit_namasuplier_text'), warn=document.getElementById('edit_namasuplier_warning');
   let nama='-', found=false;
   if(d.idsuplier){
-    const k=normalizeKey(d.idsuplier);
-    if(suplierMap[k]){ nama=suplierMap[k]; found=true; }
-    else{
-      const { data: supDetail } = await _supabase.rpc('get_master_suplier_by_id',{p_id:String(d.idsuplier)});
-      const sup=Array.isArray(supDetail)?supDetail[0]:supDetail;
-      if(sup && sup.namatoko){ nama=sup.namatoko; suplierMap[k]=nama; found=true; } else nama=d.idsuplier;
+    const rawId = normalizeKey(d.idsuplier);
+    const k = normId(rawId);
+    if(suplierMap[k]){
+      nama = suplierMap[k];
+      found = true;
+    } else {
+      const { data: supDetail } = await _supabase.rpc('get_master_suplier_by_id',{p_id:rawId});
+      const sup = Array.isArray(supDetail)?supDetail[0]:supDetail;
+      if(sup && sup.namatoko){
+        nama = sup.namatoko;
+        suplierMap[k] = nama;
+        found = true;
+      } else {
+        nama = rawId;
+      }
     }
   }
   txt.value=nama; if(d.idsuplier && !found) warn.classList.remove('hidden'); else warn.classList.add('hidden');
@@ -350,8 +368,6 @@ async function openViewModal(idmasterbarang){
   document.getElementById('edit_satuan').value=d.satuan||'';
   document.getElementById('edit_hargasatuan').value=d.hargasatuan||'';
   document.getElementById('edit_tanggalupadateharga').value=d.tanggalupadateharga?String(d.tanggalupadateharga).slice(0,10):'';
-  // KA PLO & Admin: View Only -> form ke-lock, tombol Simpan ilang, suplier tampil teks
-  // Superuser: bisa Edit -> form kebuka, dropdown suplier muncul, tombol Simpan muncul
   if(izinHalaman.can_edit){
     sel.classList.remove('hidden'); txt.classList.add('hidden');
     sel.value=d.idsuplier||'';
@@ -368,7 +384,6 @@ async function openViewModal(idmasterbarang){
   document.getElementById('editModal').classList.remove('hidden');
 }
 function onNamaBarangChange(val){
-  // Kalo lagi View Only (KA PLO / Admin) dan lagi buka detail, jangan auto-fill
   if(!izinHalaman.can_edit && document.getElementById('edit_idmasterbarang').value) return;
   const f=allBarangData.find(i=>i.namabarang && i.namabarang.toLowerCase()===val.toLowerCase());
   if(f){
