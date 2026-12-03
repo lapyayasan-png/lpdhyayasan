@@ -180,6 +180,21 @@
 
         function normSppg(val) { return String(val ?? '').trim().toUpperCase(); }
         function isSuperuser(profil) { return String(profil?.role || '').toLowerCase() === 'superuser'; }
+        function resolveUserSppg(profil) {
+            if (typeof getMyIdSppg === 'function') {
+                const fromHelper = normSppg(getMyIdSppg(profil));
+                if (fromHelper) return fromHelper;
+            }
+            return normSppg(profil?.idsppg || profil?.id_sppg || '');
+        }
+        function shouldFilterByLoginSppg(profil) {
+            if (isSuperuser(profil)) return false;
+            if (typeof harusFilterSppg === 'function') {
+                return Boolean(harusFilterSppg(profil)) || Boolean(resolveUserSppg(profil));
+            }
+            return Boolean(resolveUserSppg(profil));
+        }
+
         const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(v)||0);
         const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
         const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
@@ -287,9 +302,12 @@
 
             document.getElementById('userName').textContent = profil.nama || 'User';
             document.getElementById('userAvatar').textContent = (profil.nama || 'U').charAt(0).toUpperCase();
-            document.getElementById('userRoleLabel').textContent = labelRole(profil.role);
+            const mySppg = resolveUserSppg(profil);
+            document.getElementById('userRoleLabel').textContent = mySppg
+                ? `${labelRole(profil.role)} • ${mySppg}`
+                : labelRole(profil.role);
 
-            setSubtitleSppg(profil, 'subtitleRelawan', 'Menampilkan relawan SPPG Anda');
+            setSubtitleSppg(profil, 'subtitleRelawan', mySppg ? `Menampilkan relawan SPPG ${mySppg}` : 'Menampilkan relawan SPPG Anda');
 
             if(!izinHalaman.can_delete) document.getElementById('thCheckbox').style.display='none';
             if(!izinHalaman.can_add) document.getElementById('btnTambahRelawan').style.display='none';
@@ -310,7 +328,14 @@
             document.getElementById('selectAllCheckbox').checked = false; updateBulkDeleteButton();
             const { data, error } = await _supabase.rpc('list_master_relawan');
             if (error) { tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-red-500">Gagal memuat data: ${error.message}</td></tr>`; return; }
-            allRelawanData = filterListSppg(currentProfil, data);
+
+            let rows = typeof filterListSppg === 'function' ? filterListSppg(currentProfil, data || []) : (data || []);
+            if (shouldFilterByLoginSppg(currentProfil)) {
+                const loginSppg = resolveUserSppg(currentProfil);
+                rows = rows.filter(item => normSppg(item.idsppg || item.id_sppg) === loginSppg);
+            }
+            allRelawanData = rows;
+
             if (isSuperuser(currentProfil)) {
                 await initSppgFilterForSuperuser(currentProfil, allRelawanData);
             }
@@ -318,14 +343,19 @@
         }
 
         function applyFilters(){
+            const loginSppg = resolveUserSppg(currentProfil);
             const selectedSppg = isSuperuser(currentProfil)
                 ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
                 : 'ALL';
             const q = document.getElementById('searchRelawan').value.trim().toLowerCase();
             const st = document.getElementById('filterStatus').value;
             const filtered = allRelawanData.filter(item=>{
+                const itemSppg = normSppg(item.idsppg || item.id_sppg);
+                if (shouldFilterByLoginSppg(currentProfil) && loginSppg && itemSppg !== loginSppg) {
+                    return false;
+                }
                 if (isSuperuser(currentProfil) && selectedSppg && selectedSppg !== 'ALL') {
-                    if (normSppg(item.idsppg) !== selectedSppg) return false;
+                    if (itemSppg !== selectedSppg) return false;
                 }
                 const matchName = !q
                     || (item.nama || '').toLowerCase().includes(q)
@@ -408,7 +438,9 @@
             updateStatusOtomatis();
             setFormDisabled(false);
             kunciInputIdSppg(currentProfil, 'edit_idsppg');
-            if (isSuperuser(currentProfil)) {
+            if (shouldFilterByLoginSppg(currentProfil)) {
+                document.getElementById('edit_idsppg').value = resolveUserSppg(currentProfil);
+            } else if (isSuperuser(currentProfil)) {
                 const selectedSppg = document.getElementById('filterSppg')?.value;
                 if (selectedSppg && normSppg(selectedSppg) !== 'ALL') {
                     document.getElementById('edit_idsppg').value = selectedSppg;
@@ -425,8 +457,10 @@
             if (error || !data) { alert('Gagal mengambil detail data.'); return; }
             const d = Array.isArray(data) ? data[0] : data;
             if (!d) { alert('Data tidak ditemukan.'); return; }
-            if (!bolehBukaDetailSppg(currentProfil, d)) {
-                alert('Kamu hanya bisa melihat relawan SPPG Anda sendiri (' + getMyIdSppg(currentProfil) + ').');
+            const loginSppg = resolveUserSppg(currentProfil);
+            const allowedDetail = typeof bolehBukaDetailSppg === 'function' ? bolehBukaDetailSppg(currentProfil, d) : true;
+            if (!allowedDetail || (shouldFilterByLoginSppg(currentProfil) && loginSppg && normSppg(d.idsppg) !== loginSppg)) {
+                alert('Kamu hanya bisa melihat relawan SPPG Anda sendiri (' + loginSppg + ').');
                 return;
             }
             document.getElementById('edit_idrelawan').value = d.idrelawan;
@@ -458,7 +492,7 @@
             if (izinHalaman.can_edit) {
                 setFormDisabled(false);
                 kunciInputIdSppg(currentProfil, 'edit_idsppg');
-                if (harusFilterSppg(currentProfil)) document.getElementById('edit_idsppg').value = getMyIdSppg(currentProfil);
+                if (shouldFilterByLoginSppg(currentProfil) && loginSppg) document.getElementById('edit_idsppg').value = loginSppg;
                 document.getElementById('btnSubmitForm').style.display='inline-block';
                 document.getElementById('btnSubmitForm').textContent='Simpan Perubahan';
                 document.getElementById('modalTitle').textContent = `Detail & Edit Data Relawan (${d.nama || d.idrelawan})`;
@@ -491,9 +525,12 @@
             }
 
             const jabatanVal = document.getElementById('edit_jabatan').value || null;
+            const rawSppg = shouldFilterByLoginSppg(currentProfil)
+                ? resolveUserSppg(currentProfil)
+                : document.getElementById('edit_idsppg').value;
 
             const payload = {
-                idsppg: paksaIdSppgSimpan(currentProfil, document.getElementById('edit_idsppg').value),
+                idsppg: typeof paksaIdSppgSimpan === 'function' ? paksaIdSppgSimpan(currentProfil, rawSppg) : normSppg(rawSppg),
                 kategorilpdh: 'Honor Relawan',
                 kategoribarang: 'Honor Relawan',
                 nama: document.getElementById('edit_nama').value,
