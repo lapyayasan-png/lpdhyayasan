@@ -261,10 +261,10 @@
             return ['superuser', 'plokeuangan'].includes(String(profil?.role || '').toLowerCase());
         }
 
-        function canDeleteAbsen() {
-            const role = String(currentUserProfile?.role || '').toLowerCase();
-            return Boolean(izinHalaman?.can_delete) || ['superuser', 'admin'].includes(role);
-        }
+function canDeleteAbsen() {
+    const role = String(currentUserProfile?.role || '').toLowerCase();
+    return Boolean(izinHalaman?.can_delete) || ['asistenlapangan', 'superuser', 'admin'].includes(role);
+}
 
         function syncFilterGridLayout(showSppg) {
             const searchWrap = document.getElementById('searchAbsenWrapper');
