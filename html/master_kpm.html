@@ -165,13 +165,24 @@
     <script src="../js/supabaseClient.js"></script>
     <script src="../js/sidebar.js"></script>
     <script>
-        // V4: filter idsppg pake fungsi pusat dari sidebar.js
+        // V4: filter idsppg pake fungsi pusat dari sidebar.js + paksa filter idsppg user non-superuser
         let allKpmData = [];
         let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
         let currentProfil = null;
 
         function normSppg(val) { return String(val ?? '').trim().toUpperCase(); }
         function isSuperuser(profil) { return String(profil?.role || '').toLowerCase() === 'superuser'; }
+        function filterByUserSppg(profil, rows) {
+            const list = Array.isArray(rows) ? rows : [];
+            const baseFiltered = typeof filterListSppg === 'function' ? filterListSppg(profil, list) : list;
+            if (!isSuperuser(profil) && typeof harusFilterSppg === 'function' && harusFilterSppg(profil)) {
+                const mySppg = normSppg(typeof getMyIdSppg === 'function' ? getMyIdSppg(profil) : profil?.idsppg);
+                if (mySppg) {
+                    return baseFiltered.filter(item => normSppg(item?.idsppg) === mySppg);
+                }
+            }
+            return baseFiltered;
+        }
         function formatRupiah(angka) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka || 0); }
         function formatTanggal(dateStr) { if (!dateStr) return '-'; const [y,m,d] = dateStr.split('-'); if (!y||!m||!d) return dateStr; return `${d}/${m}/${y}`; }
         function setFormDisabled(st){
@@ -282,22 +293,24 @@
             document.getElementById('selectAllCheckbox').checked = false; updateBulkDeleteButton();
             const { data, error } = await _supabase.rpc('list_master_kpm');
             if (error) { tbody.innerHTML = `<tr><td colspan="11" class="p-4 text-center text-red-500">Gagal memuat data: ${error.message}</td></tr>`; updateSummaryCards([]); return; }
-            // V4: KA PLO otomatis cuma VVJW3C8J, Superuser + Asisten semua
-            allKpmData = filterListSppg(currentProfil, data);
+            allKpmData = filterByUserSppg(currentProfil, data);
             if (isSuperuser(currentProfil)) {
                 await initSppgFilterForSuperuser(currentProfil, allKpmData);
             }
             applyFilters();
         }
         function applyFilters() {
+            const scopedData = filterByUserSppg(currentProfil, allKpmData);
             const selectedSppg = isSuperuser(currentProfil)
                 ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
-                : 'ALL';
+                : normSppg(typeof getMyIdSppg === 'function' ? getMyIdSppg(currentProfil) : currentProfil?.idsppg);
             const searchQuery = document.getElementById('searchKpm').value.trim().toLowerCase();
             const tmtStart = document.getElementById('filterTmtStart').value;
             const tmtEnd = document.getElementById('filterTmtEnd').value;
-            const filteredData = allKpmData.filter(item => {
-                if (isSuperuser(currentProfil) && selectedSppg && selectedSppg !== 'ALL') {
+            const filteredData = scopedData.filter(item => {
+                if (isSuperuser(currentProfil)) {
+                    if (selectedSppg && selectedSppg !== 'ALL' && normSppg(item.idsppg) !== selectedSppg) return false;
+                } else if (harusFilterSppg(currentProfil) && selectedSppg) {
                     if (normSppg(item.idsppg) !== selectedSppg) return false;
                 }
                 const matchName = !searchQuery
@@ -402,7 +415,6 @@
             if (error || !data) { alert('Gagal mengambil detail data.'); return; }
             const d = Array.isArray(data) ? data[0] : data;
             if (!d) { alert('Data tidak ditemukan.'); return; }
-            // V4: KA PLO nggak boleh buka KPM SPPG lain
             if (!bolehBukaDetailSppg(currentProfil, d)) {
                 alert('Kamu hanya bisa melihat KPM SPPG Anda sendiri (' + getMyIdSppg(currentProfil) + ').');
                 return;
