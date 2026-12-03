@@ -66,7 +66,7 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <input type="date" id="modalGlobalTanggalBast" onchange="terapkanTanggalBastModal()" class="w-full px-3 py-1.5 border border-teal-300 rounded-lg text-xs bg-white font-semibold">
 <button type="button" onclick="kosongkanTanggalBastModal()" title="Kosongkan Tanggal BAST" class="px-2.5 py-1.5 bg-white border border-teal-300 text-teal-800 hover:bg-teal-100 rounded-lg text-xs font-semibold"><i class="fa-solid fa-eraser"></i></button>
 </div>
-<p class="text-[11px] text-teal-800 mt-1">Nomor BAST otomatis dibentuk dari <code class="font-mono font-bold">BAST/&lt;Nomor PO&gt;</code>.</p>
+<p class="text-[11px] text-teal-800 mt-1">Nomor BAST otomatis dibentuk dari <code class="font-mono font-bold">BAST/&lt;Nomor PO&gt;/&lt;ID SPPG&gt;</code>.</p>
 </div>
 <div class="lg:col-span-8 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
 <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
@@ -129,7 +129,14 @@ const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR
 const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
 const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
 const esc = v => String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const buatNomorBast = noPo => { const p=String(noPo||'').trim(); return !p?'':(p.toUpperCase().startsWith('BAST/')?p:`BAST/${p}`); };
+const buatNomorBast = (noPo, idSppg = '') => {
+  const p = String(noPo || '').trim();
+  const s = String(idSppg || '').trim();
+  if (!p) return '';
+  const base = p.toUpperCase().startsWith('BAST/') ? p : `BAST/${p}`;
+  if (!s) return base;
+  return base.toUpperCase().endsWith(`/${s.toUpperCase()}`) ? base : `${base}/${s}`;
+};
 
 async function checkAuthAndLoad(){
   const auth = await initSidebar('bast_barang');
@@ -290,11 +297,12 @@ async function openModalTambahBast(){
     .map((i,idx)=>{
       const qty=parseFloat(i.quantity)||0, hr=parseFloat(i.hargasatuan)||0;
       const jml = (i.jumlah!==null && i.jumlah!==undefined) ? (parseFloat(i.jumlah)||0) : (qty*hr);
+      const idSppgRow = harusFilterSppg(currentProfil) ? getMyIdSppg(currentProfil) : (i.idsppg||'');
       return {
         _uid:`${String(i.idpo||'po')}__${idx}`, _selected:false,
-        idpo:i.idpo||'', idsppg:i.idsppg||'', sumber_rab:i.sumber_rab||'', idrab_sumber:i.idrab_sumber||'', idmasterbarang:i.idmasterbarang||null,
+        idpo:i.idpo||'', idsppg:idSppgRow, sumber_rab:i.sumber_rab||'', idrab_sumber:i.idrab_sumber||'', idmasterbarang:i.idmasterbarang||null,
         tanggal:i.tanggal?String(i.tanggal).split('T')[0]:'', tanggalpo:i.tanggalpo?String(i.tanggalpo).split('T')[0]:'',
-        tanggalbast:defTgl, nomorpo:i.nomorpo||'', nomorbast:buatNomorBast(i.nomorpo),
+        tanggalbast:defTgl, nomorpo:i.nomorpo||'', nomorbast:buatNomorBast(i.nomorpo, idSppgRow),
         jenisbarang:i.jenisbarang||'', kategoribarang:i.kategoribarang||'', kategorilpdh:i.kategorilpdh||'',
         namabarang:i.namabarang||'', quantity:qty, satuan:i.satuan||'', hargasatuan:hr, jumlah:jml
       };
@@ -348,11 +356,12 @@ async function simpanKeBastBarang(){
   const uid = (await _supabase.auth.getUser()).data.user?.id || null;
   const payloads = sel.map(r=>{
     const qty=parseFloat(r.quantity)||0, hr=parseFloat(r.hargasatuan)||0;
+    const idSppgFinal = harusFilterSppg(currentProfil) ? getMyIdSppg(currentProfil) : (r.idsppg||null);
     return {
-      idpo:r.idpo||null, idsppg:harusFilterSppg(currentProfil)?getMyIdSppg(currentProfil):(r.idsppg||null),
+      idpo:r.idpo||null, idsppg:idSppgFinal,
       sumber_rab:r.sumber_rab||null, idrab_sumber:r.idrab_sumber||null, idmasterbarang:r.idmasterbarang||null,
       tanggal:r.tanggal||null, tanggalpo:r.tanggalpo||null, tanggalbast:r.tanggalbast,
-      nomorpo:r.nomorpo||null, nomorbast:buatNomorBast(r.nomorpo),
+      nomorpo:r.nomorpo||null, nomorbast:buatNomorBast(r.nomorpo, idSppgFinal),
       jenisbarang:r.jenisbarang||null, kategoribarang:r.kategoribarang||null, kategorilpdh:r.kategorilpdh||null,
       namabarang:r.namabarang||null, satuan:r.satuan||null, hargasatuan:hr, quantity:qty, jumlah:qty*hr,
       is_deleted:false, created_by:uid
