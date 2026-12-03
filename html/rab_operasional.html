@@ -79,7 +79,7 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <div class="px-5 py-3.5 bg-indigo-600 text-white flex justify-between items-center"><h3 class="font-bold text-sm"><i class="fa-solid fa-star mr-1.5"></i>Form Kegiatan Pokok / Utama RAB Operasional</h3><button type="button" onclick="closeModalPokokUtama()">✕</button></div>
 <div class="p-5 space-y-4 overflow-y-auto flex-1">
 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 p-3.5 bg-slate-50 border rounded-xl items-end">
-<div><label class="block text-xs font-semibold mb-1">ID SPPG *</label><input id="pokok_idsppg" list="listSppg" onchange="buildPokokUtamaRows()" placeholder="Contoh: VVJW3C8J" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-mono"></div>
+<div><label class="block text-xs font-semibold mb-1">ID SPPG *</label><input id="pokok_idsppg" list="listSppg" oninput="buildPokokUtamaRows()" onchange="buildPokokUtamaRows()" placeholder="Contoh: VVJW3C8J" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-mono"></div>
 <div><label class="block text-xs font-semibold mb-1">Tanggal Transaksi *</label><input type="date" id="pokok_tanggal" onchange="buildPokokUtamaRows()" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"></div>
 <div><label class="block text-xs font-semibold mb-1">Status RAB</label><select id="pokok_statusrab" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-medium"><option value="Draft" selected>Draft</option><option value="Final">Final</option></select></div>
 <div><button type="button" onclick="buildPokokUtamaRows()" class="w-full px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold"><i class="fa-solid fa-rotate mr-1"></i> Muat Ulang Master</button></div>
@@ -88,7 +88,7 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <div class="p-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Jumlah Item Pokok/Utama</span><span id="pokokCountData" class="text-lg font-extrabold">0</span></div>
 <div class="p-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Total Nominal</span><span id="pokokSumJumlah" class="text-lg font-extrabold">Rp 0</span></div>
 </div>
-<p class="text-xs text-slate-500">Harga <strong>Honor Relawan</strong> (sum salary aktif), <strong>Pic Sekolah</strong> & <strong>Pic Posyandu</strong> (sum hargahonorpic aktif) dihitung otomatis dari master. Isi <strong>Quantity</strong> serta data manual bila diperlukan (Quantity 0 tidak akan disimpan).</p>
+<p class="text-xs text-slate-500">Harga <strong>Honor Relawan</strong> (sum salary aktif), <strong>Pic Sekolah</strong> & <strong>Pic Posyandu</strong> (sum hargahonorpic aktif dari Master KPM) dihitung otomatis sesuai SPPG. Isi <strong>Quantity</strong> serta data manual bila diperlukan (Quantity 0 tidak akan disimpan).</p>
 <div class="overflow-x-auto border border-slate-300 rounded-lg max-h-[380px] overflow-y-auto">
 <table class="excel-grid text-xs">
 <thead class="bg-slate-200 sticky top-0 z-10"><tr><th class="w-9 text-center">#</th><th class="w-40">Nama Barang</th><th class="w-24 text-right">Quantity</th><th class="w-24">Satuan</th><th class="w-28">Jenis</th><th class="w-36">Kat. Barang</th><th class="w-36">Kat. LPDH</th><th class="w-32 text-right">Harga Satuan</th><th class="w-32 text-right">Jumlah (Rp)</th></tr></thead>
@@ -159,7 +159,10 @@ const ROLE_HAPUS_DRAFT = ['ka_plo_pic', 'superuser'];
 const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:2}).format(Number(v)||0);
 const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
 const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
-const isActiveStatus = v => String(v||'').trim().toLowerCase() === 'aktif';
+const isActiveStatus = v => {
+  const s = String(v ?? '').trim().toLowerCase();
+  return !s || s === 'aktif' || s === 'active';
+};
 const normKey = v => v == null ? '' : String(v).trim().toLowerCase();
 const isDraftRow = item => (item?.statusrab || 'Draft').trim().toLowerCase() === 'draft';
 const bolehHapusMasalDraft = () => Boolean(izinHalaman?.can_delete) || ROLE_HAPUS_DRAFT.includes(String(currentProfil?.role || '').trim().toLowerCase());
@@ -343,28 +346,56 @@ async function hapusTerpilih(){
 }
 
 /* Kegiatan Pokok / Utama */
-function openModalPokokUtama(){
+async function openModalPokokUtama(){
   if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
   if(!document.getElementById('pokok_tanggal').value) document.getElementById('pokok_tanggal').value = todayJkt();
   kunciInputIdSppg(currentProfil, 'pokok_idsppg');
+  if(!masterKpmList.length) await loadMasterKpm();
+  if(!masterRelawanList.length) await loadMasterRelawan();
   buildPokokUtamaRows();
   document.getElementById('modalPokokUtama').classList.remove('hidden');
 }
 function closeModalPokokUtama(){ document.getElementById('modalPokokUtama').classList.add('hidden'); }
 
 function hitungSumHonorRelawan(idsppg){
+  const targetSppg = normKey(idsppg);
   return masterRelawanList
-    .filter(r=>isActiveStatus(r.status) && (!idsppg || normKey(r.idsppg)===normKey(idsppg)))
-    .reduce((s,r)=>s+(parseFloat(r.salary)||0),0);
-}
-function hitungSumHonorKpm(idsppg, role){
-  return masterKpmList
-    .filter(k=>isActiveStatus(k.status) && (!idsppg || normKey(k.idsppg)===normKey(idsppg)))
-    .filter(k=>{
-      const g = `${k.kategoribarang||''} ${k.kategori||''} ${k.jenis||''} ${k.jenis_kpm||''} ${k.jeniskpm||''} ${k.namakpm||''}`.toLowerCase();
-      return role==='sekolah' ? (g.includes('sekolah')||g.includes('pic sekolah')) : (g.includes('posyandu')||g.includes('pic posyandu'));
+    .filter(r=>{
+      if(r?.is_deleted === true) return false;
+      if(!isActiveStatus(r?.status)) return false;
+      if(targetSppg && normKey(r?.idsppg) !== targetSppg) return false;
+      return true;
     })
-    .reduce((s,k)=>s+(parseFloat(k.hargahonorpic)||0),0);
+    .reduce((s,r)=>s+(parseFloat(r?.salary)||0),0);
+}
+
+function hitungSumHonorKpm(idsppg, role){
+  const targetSppg = normKey(idsppg);
+  return masterKpmList
+    .filter(k=>{
+      if(k?.is_deleted === true) return false;
+      if(!isActiveStatus(k?.status)) return false;
+      if(targetSppg && normKey(k?.idsppg) !== targetSppg) return false;
+      return true;
+    })
+    .filter(k=>{
+      const g = [
+        k?.kategoribarang,
+        k?.kategoriinstansi,
+        k?.kategori,
+        k?.jenis,
+        k?.jenis_kpm,
+        k?.jeniskpm,
+        k?.namakpm,
+        k?.kategorilpdh
+      ].filter(Boolean).join(' ').toLowerCase();
+
+      if(role === 'sekolah'){
+        return /\b(sekolah|paud|tk|sd|smp|sma|pic sekolah)\b/.test(g);
+      }
+      return /\b(posyandu|pic posyandu)\b/.test(g);
+    })
+    .reduce((s,k)=>s+(parseFloat(k?.hargahonorpic)||0),0);
 }
 
 function buildPokokUtamaRows(){
