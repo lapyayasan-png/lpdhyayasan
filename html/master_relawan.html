@@ -144,6 +144,10 @@
                         <input type="date" id="edit_tanggalupdatesalary" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
                     </div>
                     <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Update Master Relawan</label>
+                        <input type="date" id="edit_tanggalupdatemasterrelawan" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">TMT (Tanggal Mulai Tugas)</label>
                         <input type="date" id="edit_tmt" onchange="updateStatusOtomatis()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
                     </div>
@@ -151,7 +155,7 @@
                         <label class="block text-xs font-semibold text-slate-600 mb-1">TST (Tanggal Selesai Tugas)</label>
                         <input type="date" id="edit_tst" onchange="updateStatusOtomatis()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white text-slate-700">
                     </div>
-                    <div class="md:col-span-2">
+                    <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Status <span class="text-[11px] font-normal text-slate-400">(Otomatis dari TMT &amp; TST)</span></label>
                         <input type="text" id="edit_status" readonly value="Tidak Aktif" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-700 font-semibold cursor-not-allowed">
                     </div>
@@ -172,6 +176,7 @@
         let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
         let currentProfil = null;
         let initialSalaryForEdit = 0;
+        let initialMasterDateForEdit = '';
 
         function normSppg(val) { return String(val ?? '').trim().toUpperCase(); }
         function isSuperuser(profil) { return String(profil?.role || '').toLowerCase() === 'superuser'; }
@@ -396,7 +401,10 @@
             document.getElementById('edit_pendidikan_terakhir').value = '';
             document.getElementById('edit_salary').value = '0';
             document.getElementById('edit_tanggalupdatesalary').value = '';
+            const todayStr = todayJkt();
+            document.getElementById('edit_tanggalupdatemasterrelawan').value = todayStr;
             initialSalaryForEdit = 0;
+            initialMasterDateForEdit = todayStr;
             updateStatusOtomatis();
             setFormDisabled(false);
             kunciInputIdSppg(currentProfil, 'edit_idsppg');
@@ -440,6 +448,9 @@
             initialSalaryForEdit = sal;
             document.getElementById('edit_salary').value = sal;
             document.getElementById('edit_tanggalupdatesalary').value = d.tanggalupdatesalary ? String(d.tanggalupdatesalary).slice(0,10) : '';
+            const masterDate = d.tanggalupdatemasterrelawan ? String(d.tanggalupdatemasterrelawan).slice(0,10) : '';
+            initialMasterDateForEdit = masterDate;
+            document.getElementById('edit_tanggalupdatemasterrelawan').value = masterDate;
             document.getElementById('edit_tmt').value = d.tmt ? String(d.tmt).slice(0,10) : '';
             document.getElementById('edit_tst').value = d.tst ? String(d.tst).slice(0,10) : '';
             updateStatusOtomatis();
@@ -473,6 +484,12 @@
             const salaryVal = parseFloat(document.getElementById('edit_salary').value) || 0;
             let tglUpdateSal = document.getElementById('edit_tanggalupdatesalary').value || null;
             if (salaryVal > 0 && !tglUpdateSal) tglUpdateSal = todayJkt();
+
+            let tglUpdateMaster = document.getElementById('edit_tanggalupdatemasterrelawan').value || null;
+            if (!tglUpdateMaster || (idrelawan && tglUpdateMaster === initialMasterDateForEdit)) {
+                tglUpdateMaster = todayJkt();
+            }
+
             const jabatanVal = document.getElementById('edit_jabatan').value || null;
 
             const payload = {
@@ -495,6 +512,7 @@
                 email: document.getElementById('edit_email').value || null,
                 salary: salaryVal,
                 tanggalupdatesalary: tglUpdateSal,
+                tanggalupdatemasterrelawan: tglUpdateMaster,
                 tmt: tmtVal,
                 tst: tstVal,
                 status: hitungStatusOtomatis(tmtVal, tstVal)
