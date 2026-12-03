@@ -340,6 +340,11 @@
             return ['superuser', 'plokeuangan'].includes(String(profil?.role || '').toLowerCase());
         }
 
+        function canDeletePm() {
+            const role = String(currentUserProfile?.role || '').toLowerCase();
+            return Boolean(izinHalaman?.can_delete) || ['asistenlapangan', 'admin', 'superuser'].includes(role);
+        }
+
         function syncFilterGridLayout(showSppg) {
             const searchWrap = document.getElementById('searchKpmWrapper');
             const sppgWrap = document.getElementById('filterSppgWrapper');
@@ -477,7 +482,6 @@
         }
 
         async function resolveUserContext(session, profilSidebar) {
-            // Profil dari sidebar.js diutamain, fallback ke cara lama lu (master_petugas)
             if (profilSidebar && profilSidebar.nama) {
                 return {
                     id: session.user.id,
@@ -508,10 +512,9 @@
         }
 
         async function checkAuthAndLoad() {
-            // Sidebar dari sidebar.js V2, instan tanpa kedip
             const auth = await initSidebar('data_pm_on_going');
             if (!auth) return;
-            izinHalaman = auth.izinHalaman;
+            izinHalaman = auth.izinHalaman || izinHalaman;
             const { data: { session } } = await _supabase.auth.getSession();
             if (!session) { window.location.href = '../index.html'; return; }
 
@@ -521,20 +524,17 @@
             if (currentUserProfile.idsppg) {
                 document.getElementById('userSppgBadge').textContent = `SPPG: ${currentUserProfile.idsppg}`;
             } else {
-                // Kalo di sidebar.js nggak ada idsppg, tampilkan label role kayak halaman lain
                 document.getElementById('userSppgBadge').textContent = {superuser:'Superuser',admin:'Admin',ka_plo_pic:'KA PLO / PIC',asistenlapangan:'Asisten Lapangan'}[currentUserProfile.role] || 'Aktif';
             }
-            // Asisten nggak bisa hapus -> sembunyiin checkbox
-            if (!izinHalaman.can_delete) {
-                const th = document.getElementById('thCheckbox');
-                if (th) th.style.display = 'none';
-            }
-            // Asisten bisa edit -> tombol Simpan tetep muncul
+
+            const th = document.getElementById('thCheckbox');
+            if (th) th.style.display = canDeletePm() ? '' : 'none';
+
             if (!izinHalaman.can_edit) {
                 const btn = document.getElementById('btnSubmitForm');
                 if (btn) btn.style.display = 'none';
             }
-            // Badge Approve - cuma Superuser
+
             if (currentUserProfile.role === 'superuser') {
                 const { data: menunggu } = await _supabase.rpc('list_semua_user');
                 const count = (menunggu || []).filter(u => u.status === 'menunggu').length;
@@ -670,9 +670,10 @@
                 return;
             }
 
+            const allowDelete = canDeletePm();
             tbody.innerHTML = '';
             dataList.forEach((item, index) => {
-                const cb = izinHalaman.can_delete
+                const cb = allowDelete
                     ? `<td class="p-3 text-center"><input type="checkbox" value="${item.idpmongoing}" onchange="updateBulkDeleteButton()" class="row-checkbox w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"></td>`
                     : `<td style="display:none"></td>`;
                 const tr = document.createElement('tr');
@@ -709,12 +710,19 @@
         }
 
         function updateBulkDeleteButton() {
-            if (!izinHalaman.can_delete) return;
-            const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
-            const totalBoxes = document.querySelectorAll('.row-checkbox');
             const btnBulkDelete = document.getElementById('btnBulkDelete');
             const selectedCount = document.getElementById('selectedCount');
             const selectAllCb = document.getElementById('selectAllCheckbox');
+
+            if (!canDeletePm()) {
+                if (selectedCount) selectedCount.textContent = '0';
+                if (btnBulkDelete) btnBulkDelete.classList.add('hidden');
+                if (selectAllCb) selectAllCb.checked = false;
+                return;
+            }
+
+            const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
+            const totalBoxes = document.querySelectorAll('.row-checkbox');
 
             selectedCount.textContent = checkedBoxes.length;
 
@@ -732,7 +740,7 @@
         }
 
         async function bulkDeletePm() {
-            if (!izinHalaman.can_delete) { alert('Kamu tidak punya izin Hapus.'); return; }
+            if (!canDeletePm()) { alert('Kamu tidak punya izin Hapus.'); return; }
             const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
             if (checkedBoxes.length === 0) return;
 
@@ -740,7 +748,8 @@
             const konfirmasi = confirm(`Apakah Anda yakin ingin menghapus ${idsToDelete.length} data PM On Going yang dipilih?`);
             if (!konfirmasi) return;
 
-            const userId = (await _supabase.auth.getUser()).data.user?.id || null;
+            const { data: { session } } = await _supabase.auth.getSession();
+            const userId = session?.user?.id || (await _supabase.auth.getUser()).data.user?.id || null;
 
             const { error } = await _supabase
                 .from('data_pm_on_going')
@@ -799,7 +808,8 @@
             if (!idpmongoing) return;
             if (!izinHalaman.can_edit) { alert('Kamu tidak punya izin Edit.'); return; }
 
-            const userId = (await _supabase.auth.getUser()).data.user?.id || null;
+            const { data: { session } } = await _supabase.auth.getSession();
+            const userId = session?.user?.id || (await _supabase.auth.getUser()).data.user?.id || null;
 
             const payload = {
                 edit_at: new Date().toISOString(),
@@ -827,7 +837,7 @@
         document.getElementById('btnLogout').addEventListener('click', async () => {
             sessionStorage.removeItem('lpdh_auth');
             await _supabase.auth.signOut();
-            window.location.href = '../index.html';
+            window.location.replace('../index.html');
         });
 
         checkAuthAndLoad();
