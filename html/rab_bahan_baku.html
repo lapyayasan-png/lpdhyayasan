@@ -36,16 +36,87 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 </div>
 </div>
 
-<!-- Panel Monitoring Status RAB per Tanggal -->
-<div class="bg-white border rounded-xl p-5 space-y-4">
+<!-- Panel Monitoring Status RAB, Pagu Anggaran & Selisih -->
+<div class="bg-white border rounded-xl p-5 space-y-5">
 <div class="flex flex-wrap justify-between items-center gap-4 pb-3 border-b">
-<div class="flex items-center gap-3"><div class="w-10 h-10 rounded-lg bg-[#49c5b6]/15 text-teal-700 flex items-center justify-center"><i class="fa-solid fa-clipboard-check text-lg"></i></div><div><h3 class="text-sm font-bold">Panel Status RAB per Tanggal</h3><p class="text-xs text-slate-500">Pilih tanggal untuk melihat status RAB (Draft / Final) dan nominalnya.</p></div></div>
-<div class="flex items-center gap-2"><label class="text-xs font-semibold text-slate-600">Pilih Tanggal:</label><input type="date" id="panelTanggalStatus" onchange="updateStatusPanel()" class="px-3 py-1.5 border rounded-lg text-xs font-medium"></div>
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-[#49c5b6]/15 text-teal-700 flex items-center justify-center"><i class="fa-solid fa-clipboard-check text-lg"></i></div>
+<div>
+<h3 class="text-sm font-bold">Panel Monitoring Status RAB & Pagu Anggaran</h3>
+<p id="panelFilterSubInfo" class="text-xs text-slate-500">Menampilkan ringkasan sesuai filter SPPG, status, dan tanggal yang aktif.</p>
 </div>
+</div>
+<div class="flex items-center gap-2">
+<label class="text-xs font-semibold text-slate-600">Pilih Tanggal Panel:</label>
+<input type="date" id="panelTanggalStatus" onchange="onPanelTanggalChange()" class="px-3 py-1.5 border rounded-lg text-xs font-medium">
+</div>
+</div>
+
+<!-- Baris 1: Status RAB (Draft / Final) -->
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-<div class="p-4 rounded-xl bg-slate-50 border"><div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-slate-500">Status RAB Tanggal</span><span id="panelBadgeStatus" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">-</span></div><div class="mt-3"><div id="panelStatusLabel" class="text-lg font-extrabold">Belum Ada Data</div><p id="panelTanggalInfo" class="text-xs text-slate-500 mt-0.5">Tanggal: -</p></div></div>
-<div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200"><div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-amber-800">RAB Status Draft</span><span id="panelCountDraft" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">0 Data</span></div><div class="mt-3"><div id="panelNominalDraft" class="text-lg font-extrabold text-amber-900">Rp 0</div><p class="text-xs text-amber-700 mt-0.5">Total nominal status Draft</p></div></div>
-<div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200"><div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-emerald-800">RAB Status Final</span><span id="panelCountFinal" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-200 text-emerald-900">0 Data</span></div><div class="mt-3"><div id="panelNominalFinal" class="text-lg font-extrabold text-emerald-900">Rp 0</div><p class="text-xs text-emerald-700 mt-0.5">Total nominal status Final</p></div></div>
+<div class="p-4 rounded-xl bg-slate-50 border">
+<div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-slate-500">Status RAB</span><span id="panelBadgeStatus" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">-</span></div>
+<div class="mt-3"><div id="panelStatusLabel" class="text-lg font-extrabold">Belum Ada Data</div><p id="panelTanggalInfo" class="text-xs text-slate-500 mt-0.5">Periode: -</p></div>
+</div>
+<div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200">
+<div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-amber-800">RAB Status Draft</span><span id="panelCountDraft" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">0 Data</span></div>
+<div class="mt-3"><div id="panelNominalDraft" class="text-lg font-extrabold text-amber-900">Rp 0</div><p class="text-xs text-amber-700 mt-0.5">Total nominal status Draft (terfilter)</p></div>
+</div>
+<div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+<div class="flex justify-between items-center"><span class="text-[11px] font-bold uppercase text-emerald-800">RAB Status Final</span><span id="panelCountFinal" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-200 text-emerald-900">0 Data</span></div>
+<div class="mt-3"><div id="panelNominalFinal" class="text-lg font-extrabold text-emerald-900">Rp 0</div><p class="text-xs text-emerald-700 mt-0.5">Total nominal status Final (terfilter)</p></div>
+</div>
+</div>
+
+<!-- Baris 2: Panel Pagu Anggaran (Master KPM Aktif) & Panel Selisih Lebih/Kurang -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+<!-- Panel Pagu Anggaran -->
+<div class="lg:col-span-8 p-4 rounded-xl bg-sky-50/70 border border-sky-200 space-y-3">
+<div class="flex flex-wrap justify-between items-center gap-2 border-b border-sky-200/80 pb-2.5">
+<div class="flex items-center gap-2">
+<i class="fa-solid fa-wallet text-sky-700"></i>
+<span class="text-xs font-bold uppercase text-sky-900">Pagu Anggaran (Master KPM Status Aktif)</span>
+</div>
+<span id="paguMultiplierBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-200/80 text-sky-900">Pengali: 1 Hari</span>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+<!-- Paket Kecil -->
+<div class="p-3 rounded-lg bg-white/90 border border-sky-100">
+<span class="block text-[11px] font-bold uppercase text-slate-500">Paket Kecil (× Rp 8.000)</span>
+<div id="paguNominalKecil" class="text-base font-extrabold text-sky-900 mt-1">Rp 0</div>
+<p id="paguDetailKecil" class="text-[11px] text-slate-500 mt-0.5">0 × Rp 8.000</p>
+</div>
+<!-- Paket Besar -->
+<div class="p-3 rounded-lg bg-white/90 border border-sky-100">
+<span class="block text-[11px] font-bold uppercase text-slate-500">Paket Besar (× Rp 10.000)</span>
+<div id="paguNominalBesar" class="text-base font-extrabold text-sky-900 mt-1">Rp 0</div>
+<p id="paguDetailBesar" class="text-[11px] text-slate-500 mt-0.5">0 × Rp 10.000</p>
+</div>
+<!-- Jumlah Perhitungan Pagu -->
+<div class="p-3 rounded-lg bg-sky-600 text-white shadow-sm">
+<span class="block text-[11px] font-bold uppercase text-sky-100">Total Pagu Anggaran</span>
+<div id="paguTotalAnggaran" class="text-lg font-extrabold mt-1">Rp 0</div>
+<p id="paguDetailTotal" class="text-[11px] text-sky-100 mt-0.5">Per hari: Rp 0</p>
+</div>
+</div>
+</div>
+
+<!-- Panel Selisih Lebih / Kurang -->
+<div id="panelSelisihCard" class="lg:col-span-4 p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-col justify-between">
+<div class="flex justify-between items-center gap-2">
+<span class="text-xs font-bold uppercase text-slate-700">Selisih (Pagu - RAB)</span>
+<span id="selisihStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-200 text-emerald-900">Seimbang</span>
+</div>
+<div class="my-2">
+<div id="selisihNominal" class="text-2xl font-extrabold text-emerald-800">Rp 0</div>
+<p id="selisihFormulaInfo" class="text-xs text-slate-600 mt-1">Pagu Rp 0 − RAB Rp 0</p>
+</div>
+<div class="text-[11px] text-slate-500 border-t border-black/5 pt-2 flex justify-between">
+<span>Total RAB Terfilter:</span>
+<span id="selisihTotalRabInfo" class="font-bold text-slate-700">Rp 0</span>
+</div>
+</div>
 </div>
 </div>
 
@@ -56,8 +127,8 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <div id="filterSppgWrapper" class="hidden w-full sm:w-52"><label for="filterSppg" class="block text-[11px] font-semibold mb-1">Filter ID SPPG</label><select id="filterSppg" onchange="onFilterSppgChange()" class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white"><option value="ALL">Semua SPPG (Semua Data)</option></select></div>
 <div class="w-full sm:w-56"><label class="block text-[11px] font-semibold mb-1">Cari Barang / SPPG / Kategori</label><input id="filterKeyword" oninput="terapkanFilter()" placeholder="Ketik kata kunci..." class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"></div>
 <div><label class="block text-[11px] font-semibold mb-1">Status RAB</label><select id="filterStatusRab" onchange="terapkanFilter()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"><option value="">Semua Status</option><option value="Draft">Draft</option><option value="Final">Final</option></select></div>
-<div><label class="block text-[11px] font-semibold mb-1">Dari Tanggal</label><input type="date" id="filterTanggalMulai" onchange="terapkanFilter()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
-<div><label class="block text-[11px] font-semibold mb-1">Sampai Tanggal</label><input type="date" id="filterTanggalSelesai" onchange="terapkanFilter()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-semibold mb-1">Dari Tanggal</label><input type="date" id="filterTanggalMulai" onchange="onFilterTanggalRangeChange()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
+<div><label class="block text-[11px] font-semibold mb-1">Sampai Tanggal</label><input type="date" id="filterTanggalSelesai" onchange="onFilterTanggalRangeChange()" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white"></div>
 <button type="button" onclick="resetFilter()" title="Reset Filter" class="px-3 py-1.5 bg-white border rounded-lg text-xs"><i class="fa-solid fa-rotate-left"></i></button>
 </div>
 <div class="text-right"><span id="totalRecordInfo" class="block text-xs text-slate-500">Memuat data...</span><span id="totalSumJumlah" class="text-lg font-extrabold text-emerald-600">Rp 0</span></div>
@@ -126,9 +197,12 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <script src="../js/sidebar.js"></script>
 <script>
 let izinHalaman = { can_view:true, can_add:true, can_edit:true, can_delete:false };
-let currentProfil = null, globalRAB = [], masterBarangList = [], masterSppgList = [];
+let currentProfil = null, globalRAB = [], masterBarangList = [], masterSppgList = [], masterKpmList = [];
 
 const ROLE_HAPUS_DRAFT = ['ka_plo_pic', 'superuser'];
+const HARGA_PAKET_KECIL = 8000;
+const HARGA_PAKET_BESAR = 10000;
+
 const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:2}).format(Number(v)||0);
 const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
 const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
@@ -141,12 +215,26 @@ const badgeStatus = s => (s||'Draft').toLowerCase()==='final'
   ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Final</span>'
   : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Draft</span>';
 
+function hitungJumlahHariTerpilih(tglAwal, tglAkhir, tglPanel){
+  if(tglAwal && tglAkhir){
+    const [y1,m1,d1] = String(tglAwal).split('-').map(Number);
+    const [y2,m2,d2] = String(tglAkhir).split('-').map(Number);
+    const utc1 = Date.UTC(y1, (m1||1)-1, d1||1);
+    const utc2 = Date.UTC(y2, (m2||1)-1, d2||1);
+    if(!Number.isNaN(utc1) && !Number.isNaN(utc2)){
+      if(utc2 < utc1) return 1;
+      return Math.floor((utc2 - utc1) / 86400000) + 1;
+    }
+  }
+  return 1;
+}
+
 function getSelectedSuperuserSppg(){
   if(!isSuperuser(currentProfil)) return 'ALL';
   return normSppgUpper(document.getElementById('filterSppg')?.value || 'ALL') || 'ALL';
 }
 
-function getActiveSppgScopeRows(rows = globalRAB){
+function getActiveSppgScopeRows(rows = []){
   const list = rows || [];
   if(harusFilterSppg(currentProfil)){
     return list.filter(i => normKey(i.idsppg) === normKey(getMyIdSppg(currentProfil)));
@@ -205,11 +293,30 @@ async function initSppgFilterForSuperuser(sppgMasterRows = [], fallbackRows = []
 }
 
 function onFilterSppgChange(){
-  updateStatusPanel();
   terapkanFilter();
   if(!document.getElementById('modalUbahStatus').classList.contains('hidden')){
     renderModalStatusList();
   }
+}
+
+function onPanelTanggalChange(){
+  const tglPanel = document.getElementById('panelTanggalStatus').value;
+  document.getElementById('filterTanggalMulai').value = tglPanel;
+  document.getElementById('filterTanggalSelesai').value = tglPanel;
+  terapkanFilter();
+}
+
+function onFilterTanggalRangeChange(){
+  const s = document.getElementById('filterTanggalMulai').value;
+  const e = document.getElementById('filterTanggalSelesai').value;
+  if(s && (!e || s === e)){
+    document.getElementById('panelTanggalStatus').value = s;
+  } else if(!s && e){
+    document.getElementById('panelTanggalStatus').value = e;
+  } else {
+    document.getElementById('panelTanggalStatus').value = '';
+  }
+  terapkanFilter();
 }
 
 function getLookupIdSppg(){
@@ -266,7 +373,7 @@ async function checkAuthAndLoad(){
   document.getElementById('panelTanggalStatus').value = today;
   document.getElementById('statusModalTanggal').value = today;
 
-  await loadMasterBarang();
+  await Promise.all([loadMasterBarang(), loadMasterKPM()]);
   await loadDataRAB();
 }
 
@@ -282,13 +389,31 @@ async function loadMasterBarang(){
   masterBarangList = filterListSppg(currentProfil, data || []);
 }
 
+async function loadMasterKPM(){
+  let q = _supabase.from('master_kpm').select('*').eq('is_deleted', false);
+  if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
+  const { data, error } = await q;
+  if(!error && data){
+    masterKpmList = filterListSppg(currentProfil, data);
+    return;
+  }
+  let qFallback = _supabase.from('master_kpm').select('*');
+  if(harusFilterSppg(currentProfil)) qFallback = qFallback.eq('idsppg', getMyIdSppg(currentProfil));
+  const resFb = await qFallback;
+  masterKpmList = filterListSppg(currentProfil, resFb.data || []);
+}
+
 async function loadDataRAB(){
   const tbody = document.getElementById('tabelRAB');
   document.getElementById('checkAll').checked = false; updateBulkDeleteButton();
   let q = _supabase.from('rab_bahan_baku').select('*').eq('is_deleted',false).order('tanggal',{ascending:false}).order('idrab',{ascending:false});
   if(harusFilterSppg(currentProfil)) q = q.eq('idsppg', getMyIdSppg(currentProfil));
   const { data, error } = await q;
-  if(error){ tbody.innerHTML=`<tr><td colspan="15" class="p-6 text-center text-red-500">Gagal: ${error.message}</td></tr>`; updateStatusPanel(); return; }
+  if(error){
+    tbody.innerHTML=`<tr><td colspan="15" class="p-6 text-center text-red-500">Gagal: ${error.message}</td></tr>`;
+    updateAllPanels([]);
+    return;
+  }
   globalRAB = filterListSppg(currentProfil, data);
   if(isSuperuser(currentProfil)){
     if(!masterSppgList.length){
@@ -299,49 +424,168 @@ async function loadDataRAB(){
     }
     await initSppgFilterForSuperuser(masterSppgList, globalRAB);
   }
-  updateStatusPanel(); terapkanFilter();
+  terapkanFilter();
 }
 
-function updateStatusPanel(){
-  const tgl = document.getElementById('panelTanggalStatus').value;
-  const badge=document.getElementById('panelBadgeStatus'), lbl=document.getElementById('panelStatusLabel');
-  document.getElementById('panelTanggalInfo').textContent = `Tanggal: ${tgl ? fmtTgl(tgl) : '-'}`;
+function getFilteredRabRows(){
+  const kw = document.getElementById('filterKeyword').value.toLowerCase().trim();
+  const st = document.getElementById('filterStatusRab').value.toLowerCase();
+  const s = document.getElementById('filterTanggalMulai').value;
+  const e = document.getElementById('filterTanggalSelesai').value;
+  const tglPanel = document.getElementById('panelTanggalStatus').value;
+
   const scopedRows = getActiveSppgScopeRows(globalRAB);
-  const rows = tgl ? scopedRows.filter(i=>i.tanggal && String(i.tanggal).split('T')[0]===tgl) : [];
-  let cD=0, nD=0, cF=0, nF=0;
-  rows.forEach(i=>{ const nom=parseFloat(i.jumlah)||0; (i.statusrab||'Draft').toLowerCase()==='final' ? (cF++,nF+=nom) : (cD++,nD+=nom); });
+  return scopedRows.filter(i=>{
+    const teks = [i.namabarang,i.idsppg,i.idrab,i.jenisbarang,i.kategoribarang,i.kategorilpdh].join(' ').toLowerCase();
+    const d = i.tanggal ? String(i.tanggal).split('T')[0] : '';
+    const matchKw = !kw || teks.includes(kw);
+    const matchSt = !st || (i.statusrab||'Draft').toLowerCase()===st;
+    let matchTgl = true;
+    if(s || e){
+      matchTgl = Boolean(d && (!s || d >= s) && (!e || d <= e));
+    } else if(tglPanel){
+      matchTgl = d === tglPanel;
+    }
+    return matchKw && matchSt && matchTgl;
+  });
+}
+
+function updateAllPanels(filteredRows){
+  const s = document.getElementById('filterTanggalMulai').value;
+  const e = document.getElementById('filterTanggalSelesai').value;
+  const tglPanel = document.getElementById('panelTanggalStatus').value;
+  const stFilter = document.getElementById('filterStatusRab').value;
+  const badge = document.getElementById('panelBadgeStatus');
+  const lbl = document.getElementById('panelStatusLabel');
+
+  let periodeLabel = 'Semua Tanggal';
+  if(s && e){
+    periodeLabel = s === e ? fmtTgl(s) : `${fmtTgl(s)} s/d ${fmtTgl(e)}`;
+  } else if(s){
+    periodeLabel = `Mulai ${fmtTgl(s)}`;
+  } else if(e){
+    periodeLabel = `Sampai ${fmtTgl(e)}`;
+  } else if(tglPanel){
+    periodeLabel = fmtTgl(tglPanel);
+  }
+
+  document.getElementById('panelTanggalInfo').textContent = `Periode: ${periodeLabel}`;
+
+  // Hitung status Draft & Final dari data RAB yang sudah terfilter
+  let cD = 0, nD = 0, cF = 0, nF = 0;
+  (filteredRows || []).forEach(i=>{
+    const nom = parseFloat(i.jumlah) || 0;
+    if((i.statusrab||'Draft').toLowerCase() === 'final'){
+      cF++; nF += nom;
+    } else {
+      cD++; nD += nom;
+    }
+  });
 
   document.getElementById('panelCountDraft').textContent = `${cD.toLocaleString('id-ID')} Data`;
   document.getElementById('panelNominalDraft').textContent = fmtRp(nD);
   document.getElementById('panelCountFinal').textContent = `${cF.toLocaleString('id-ID')} Data`;
   document.getElementById('panelNominalFinal').textContent = fmtRp(nF);
 
-  if(!tgl || rows.length===0){ badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700'; badge.textContent=tgl?'Kosong':'-'; lbl.textContent=tgl?'Belum Ada Data':'Pilih Tanggal'; }
-  else if(cD>0 && cF>0){ badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800'; badge.textContent='Draft & Final'; lbl.textContent='Campuran (Draft & Final)'; }
-  else if(cF>0){ badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800'; badge.textContent='Final'; lbl.textContent='RAB Final'; }
-  else { badge.className='px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800'; badge.textContent='Draft'; lbl.textContent='RAB Draft'; }
+  if(!filteredRows || filteredRows.length === 0){
+    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700';
+    badge.textContent = 'Kosong';
+    lbl.textContent = 'Belum Ada Data';
+  } else if(cD > 0 && cF > 0){
+    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800';
+    badge.textContent = 'Draft & Final';
+    lbl.textContent = 'Campuran (Draft & Final)';
+  } else if(cF > 0){
+    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+    badge.textContent = 'Final';
+    lbl.textContent = 'RAB Final';
+  } else {
+    badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+    badge.textContent = 'Draft';
+    lbl.textContent = 'RAB Draft';
+  }
+
+  // Hitung Pagu Anggaran stagnan dari master_kpm (status = 'Aktif') pada idsppg yang terpilih
+  const scopedKpm = getActiveSppgScopeRows(masterKpmList).filter(k =>
+    k.is_deleted !== true && normKey(k.status) === 'aktif'
+  );
+
+  let totalPaketKecil = 0;
+  let totalPaketBesar = 0;
+
+  scopedKpm.forEach(k => {
+    totalPaketKecil += Number(k.jumlahpaketkecil ?? k.jumlah_paket_kecil ?? 0) || 0;
+    totalPaketBesar += Number(k.jumlahpaketbesar ?? k.jumlah_paket_besar ?? 0) || 0;
+  });
+
+  // Pengali: jumlah hari dari tanggal awal dan tanggal akhir yang terpilih
+  const jumlahHari = hitungJumlahHariTerpilih(s, e, tglPanel);
+
+  const paguKecilPerHari = totalPaketKecil * HARGA_PAKET_KECIL;
+  const paguBesarPerHari = totalPaketBesar * HARGA_PAKET_BESAR;
+  const paguTotalPerHari = paguKecilPerHari + paguBesarPerHari;
+
+  const paguKecilTotal = paguKecilPerHari * jumlahHari;
+  const paguBesarTotal = paguBesarPerHari * jumlahHari;
+  const totalPagu = paguTotalPerHari * jumlahHari;
+
+  document.getElementById('paguMultiplierBadge').textContent = `Pengali: ${jumlahHari.toLocaleString('id-ID')} Hari (${scopedKpm.length} KPM Aktif)`;
+  document.getElementById('paguNominalKecil').textContent = fmtRp(paguKecilTotal);
+  document.getElementById('paguDetailKecil').textContent = `${totalPaketKecil.toLocaleString('id-ID')} × Rp 8.000${jumlahHari > 1 ? ` × ${jumlahHari} hr` : ''}`;
+  document.getElementById('paguNominalBesar').textContent = fmtRp(paguBesarTotal);
+  document.getElementById('paguDetailBesar').textContent = `${totalPaketBesar.toLocaleString('id-ID')} × Rp 10.000${jumlahHari > 1 ? ` × ${jumlahHari} hr` : ''}`;
+  document.getElementById('paguTotalAnggaran').textContent = fmtRp(totalPagu);
+  document.getElementById('paguDetailTotal').textContent = `Per hari: ${fmtRp(paguTotalPerHari)}`;
+
+  // Hitung Selisih Lebih / Kurang (Pagu dikurangi RAB terfilter)
+  const totalRabTerfilter = (filteredRows || []).reduce((sum, i) => sum + (parseFloat(i.jumlah) || 0), 0);
+  const selisih = totalPagu - totalRabTerfilter;
+
+  const cardSelisih = document.getElementById('panelSelisihCard');
+  const badgeSelisih = document.getElementById('selisihStatusBadge');
+  const elSelisihNominal = document.getElementById('selisihNominal');
+
+  elSelisihNominal.textContent = fmtRp(selisih);
+  document.getElementById('selisihFormulaInfo').textContent = `Pagu ${fmtRp(totalPagu)} − RAB ${fmtRp(totalRabTerfilter)}`;
+  document.getElementById('selisihTotalRabInfo').textContent = fmtRp(totalRabTerfilter);
+
+  if(selisih > 0){
+    cardSelisih.className = 'lg:col-span-4 p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-col justify-between';
+    badgeSelisih.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-200 text-emerald-900';
+    badgeSelisih.textContent = 'Lebih (Surplus)';
+    elSelisihNominal.className = 'text-2xl font-extrabold text-emerald-800';
+  } else if(selisih < 0){
+    cardSelisih.className = 'lg:col-span-4 p-4 rounded-xl bg-red-50/80 border border-red-200 flex flex-col justify-between';
+    badgeSelisih.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-200 text-red-900';
+    badgeSelisih.textContent = 'Kurang (Defisit)';
+    elSelisihNominal.className = 'text-2xl font-extrabold text-red-700';
+  } else {
+    cardSelisih.className = 'lg:col-span-4 p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between';
+    badgeSelisih.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-800';
+    badgeSelisih.textContent = 'Pas / Nol';
+    elSelisihNominal.className = 'text-2xl font-extrabold text-slate-800';
+  }
+
+  const sppgInfo = isSuperuser(currentProfil)
+    ? (getSelectedSuperuserSppg() === 'ALL' ? 'Semua SPPG' : `SPPG ${getSelectedSuperuserSppg()}`)
+    : `SPPG ${getMyIdSppg(currentProfil) || '-'}`;
+  const stInfo = stFilter ? ` • Status: ${stFilter}` : '';
+  document.getElementById('panelFilterSubInfo').textContent = `Filter aktif: ${sppgInfo} • Periode: ${periodeLabel}${stInfo}`;
 }
 
 function terapkanFilter(){
-  const kw = document.getElementById('filterKeyword').value.toLowerCase().trim();
-  const st = document.getElementById('filterStatusRab').value.toLowerCase();
-  const s = document.getElementById('filterTanggalMulai').value, e = document.getElementById('filterTanggalSelesai').value;
-  if(s && !e){ document.getElementById('panelTanggalStatus').value=s; updateStatusPanel(); }
-
-  const scopedRows = getActiveSppgScopeRows(globalRAB);
-  const filtered = scopedRows.filter(i=>{
-    const teks = [i.namabarang,i.idsppg,i.idrab,i.jenisbarang,i.kategoribarang,i.kategorilpdh].join(' ').toLowerCase();
-    const d = i.tanggal ? String(i.tanggal).split('T')[0] : '';
-    return (!kw || teks.includes(kw)) && (!st || (i.statusrab||'Draft').toLowerCase()===st) && ((!s&&!e) || (d && (!s||d>=s) && (!e||d<=e)));
-  });
+  const filtered = getFilteredRabRows();
+  updateAllPanels(filtered);
   renderTabelUtama(filtered);
 }
 
 function resetFilter(){
   const selSppg = document.getElementById('filterSppg');
   if(selSppg) selSppg.value = 'ALL';
-  ['filterKeyword','filterStatusRab','filterTanggalMulai','filterTanggalSelesai'].forEach(id=>document.getElementById(id).value='');
-  updateStatusPanel();
+  ['filterKeyword','filterStatusRab','filterTanggalMulai','filterTanggalSelesai','panelTanggalStatus'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
   terapkanFilter();
 }
 
@@ -439,6 +683,8 @@ document.getElementById('formUbahStatus').addEventListener('submit', async(e)=>{
   const { error } = await q;
   if(error){ alert('Gagal ubah status: '+error.message); return; }
   document.getElementById('panelTanggalStatus').value = d;
+  document.getElementById('filterTanggalMulai').value = d;
+  document.getElementById('filterTanggalSelesai').value = d;
   closeModalUbahStatus(); await loadDataRAB();
   alert(`Status ${ids.length} data RAB berhasil diubah menjadi ${target}!`);
 });
@@ -560,6 +806,8 @@ async function simpanDataMassal(){
   if(error){ alert('Gagal menyimpan: '+error.message); return; }
 
   document.getElementById('panelTanggalStatus').value = tgl;
+  document.getElementById('filterTanggalMulai').value = tgl;
+  document.getElementById('filterTanggalSelesai').value = tgl;
   closeModalInput(); await loadDataRAB();
   alert(`Berhasil menyimpan ${payload.length} data RAB bahan baku!`);
 }
