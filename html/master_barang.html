@@ -34,7 +34,7 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6 bg-slate-50 p-4 rounded-xl border">
 <div id="filterSppgWrapper" class="hidden md:col-span-3">
 <label for="filterSppg" class="block text-xs font-semibold mb-1">Filter ID SPPG</label>
-<select id="filterSppg" onchange="filterData()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+<select id="filterSppg" onchange="onFilterSppgChange()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
 <option value="ALL">Semua SPPG (Semua Data)</option>
 </select>
 </div>
@@ -59,7 +59,7 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 <div><label class="block text-xs font-bold text-emerald-700 mb-1">Nama Suplier</label><select id="edit_namasuplier_select" onchange="onSuplierSelectChange(this.value)" class="w-full px-3 py-2 border-2 border-emerald-200 rounded-lg text-sm font-bold bg-emerald-50/40"><option value="">-- Pilih Nama Suplier --</option></select><input id="edit_namasuplier_text" readonly class="w-full px-3 py-2 border-2 border-emerald-200 rounded-lg text-sm font-bold bg-emerald-50/40 hidden"><p id="edit_namasuplier_warning" class="text-[11px] text-red-500 mt-1 hidden">Data suplier tidak ditemukan di master_suplier.</p></div>
 <div><label class="block text-xs font-bold text-purple-700 mb-1">Tanggal Update Harga</label><input type="date" id="edit_tanggalupadateharga" class="w-full px-3 py-2 border-2 border-purple-200 rounded-lg text-sm font-bold bg-purple-50/40"></div>
 <div><label class="block text-xs font-semibold mb-1">ID Suplier (Otomatis)</label><input id="edit_idsuplier" readonly placeholder="Otomatis terisi" class="w-full px-3 py-2 border rounded-lg text-sm bg-slate-100"></div>
-<div><label class="block text-xs font-semibold mb-1">Kode SPPG (idsppg) *</label><input id="edit_idsppg" required placeholder="Contoh: SPPG01" list="listSppg" class="w-full px-3 py-2 border rounded-lg text-sm"><datalist id="listSppg"></datalist></div>
+<div><label class="block text-xs font-semibold mb-1">Kode SPPG (idsppg) *</label><input id="edit_idsppg" required placeholder="Contoh: SPPG01" list="listSppg" oninput="syncFormBySelectedSppg(this.value, true)" onchange="syncFormBySelectedSppg(this.value, true)" class="w-full px-3 py-2 border rounded-lg text-sm"><datalist id="listSppg"></datalist></div>
 <div><label class="block text-xs font-semibold mb-1">Jenis Barang</label><input id="edit_jenisbarang" list="listJenisBarang" placeholder="Jenis barang" class="w-full px-3 py-2 border rounded-lg text-sm"><datalist id="listJenisBarang"><option value="Bahan Baku"></option><option value="Operasional"></option></datalist></div>
 <div><label class="block text-xs font-semibold mb-1">Kategori Barang</label><input id="edit_kategoribarang" placeholder="Kategori barang" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
 <div><label class="block text-xs font-semibold mb-1">Kategori LPDH</label><input id="edit_kategorilpdh" placeholder="Kategori LPDH" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
@@ -75,7 +75,7 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 <script src="../js/sidebar.js"></script>
 <script>
 let izinHalaman = { can_view:true, can_add:true, can_edit:false, can_delete:true };
-let allBarangData = [], allSuplierList = [], suplierMap = {};
+let allBarangData = [], allSuplierRaw = [], allSuplierList = [], suplierMap = {};
 let currentProfil = null, currentIdSppg = '';
 function normalizeKey(k){ return k==null?'':String(k).trim(); }
 function normId(k){ return normalizeKey(k).toLowerCase(); }
@@ -84,6 +84,91 @@ function isSuperuser(){ return currentProfil && currentProfil.role === 'superuse
 function hasAllSppgAccess(){
   const role = currentProfil && currentProfil.role;
   return role === 'superuser' || role === 'admin';
+}
+
+function getActiveFormSppg(){
+  if(!hasAllSppgAccess() && currentIdSppg){
+    return normSppg(currentIdSppg);
+  }
+  const modalInputSppg = normSppg(document.getElementById('edit_idsppg')?.value || '');
+  if(modalInputSppg) return modalInputSppg;
+
+  const filterSelectSppg = normSppg(document.getElementById('filterSppg')?.value || 'ALL');
+  if(filterSelectSppg && filterSelectSppg !== 'ALL') return filterSelectSppg;
+
+  return '';
+}
+
+function applySuplierFilterBySppg(targetSppg = '', preserveSelectedId = ''){
+  const sel = document.getElementById('edit_namasuplier_select');
+  if(!sel) return;
+
+  const sppgNorm = normSppg(targetSppg);
+  const filteredSup = allSuplierRaw.filter(s => {
+    if(!hasAllSppgAccess() && currentIdSppg){
+      if(s.idsppg && normSppg(s.idsppg) !== normSppg(currentIdSppg)) return false;
+    }
+    if(sppgNorm){
+      if(s.idsppg && normSppg(s.idsppg) !== sppgNorm) return false;
+    }
+    return true;
+  });
+
+  filteredSup.sort((a,b)=>(a.namatoko||'').toLowerCase().localeCompare((b.namatoko||'').toLowerCase()));
+  allSuplierList = filteredSup;
+  suplierMap = {};
+
+  sel.innerHTML = '<option value="">-- Pilih Nama Suplier --</option>';
+  filteredSup.forEach(sup=>{
+    const idVal = normalizeKey(sup.idsuplier);
+    const nama = sup.namatoko || idVal;
+    if(idVal) suplierMap[normId(idVal)] = nama;
+    const o = document.createElement('option');
+    o.value = idVal;
+    o.textContent = sup.idsppg ? `${nama} (${idVal} • ${sup.idsppg})` : `${nama} (${idVal})`;
+    sel.appendChild(o);
+  });
+
+  if(preserveSelectedId){
+    const exists = Array.from(sel.options).some(opt => normId(opt.value) === normId(preserveSelectedId));
+    if(exists){
+      sel.value = preserveSelectedId;
+      document.getElementById('edit_idsuplier').value = preserveSelectedId;
+    } else {
+      sel.value = '';
+      document.getElementById('edit_idsuplier').value = '';
+    }
+  }
+}
+
+function refreshBarangDatalist(targetSppg = ''){
+  const dl = document.getElementById('barangList');
+  if(!dl) return;
+  const sppgNorm = normSppg(targetSppg);
+  const sourceRows = sppgNorm
+    ? allBarangData.filter(i => normSppg(i.idsppg) === sppgNorm)
+    : allBarangData;
+
+  dl.innerHTML = '';
+  [...new Set(sourceRows.map(i=>i.namabarang).filter(Boolean))].forEach(n=>{
+    const o = document.createElement('option');
+    o.value = n;
+    dl.appendChild(o);
+  });
+}
+
+function syncFormBySelectedSppg(sppgCode, keepCurrentSuplier = false){
+  const code = normSppg(sppgCode);
+  const currentSupId = keepCurrentSuplier ? document.getElementById('edit_idsuplier').value : '';
+  applySuplierFilterBySppg(code, currentSupId);
+  refreshBarangDatalist(code);
+}
+
+function onFilterSppgChange(){
+  filterData();
+  const selVal = document.getElementById('filterSppg')?.value || 'ALL';
+  const targetCode = (normSppg(selVal) !== 'ALL') ? selVal : '';
+  syncFormBySelectedSppg(targetCode, false);
 }
 
 async function initSppgFilterForAllAccess(sppgMasterRows = [], fallbackRows = []){
@@ -169,8 +254,11 @@ async function checkAuthAndLoad(){
     if(b && c>0){ b.textContent=c; b.classList.remove('hidden'); }
   }
   await initSppgFilterForAllAccess();
-  await fetchSuplierList(); await fetchBarangData(); loadSppgOptions();
+  await fetchSuplierList();
+  await fetchBarangData();
+  await loadSppgOptions();
 }
+
 async function loadSppgOptions(){
   const { data } = await _supabase.rpc('list_master_sppg');
   const dl = document.getElementById('listSppg');
@@ -184,29 +272,16 @@ async function loadSppgOptions(){
     await initSppgFilterForAllAccess(data || [], allBarangData);
   }
 }
+
 async function fetchSuplierList(){
   const { data, error } = await _supabase.rpc('list_master_suplier');
   if(error) return;
-  if(data){
-    const filteredSup = (!hasAllSppgAccess() && currentIdSppg)
-      ? data.filter(s => !s.idsppg || normSppg(s.idsppg) === normSppg(currentIdSppg))
-      : data;
-    filteredSup.sort((a,b)=>(a.namatoko||'').toLowerCase().localeCompare((b.namatoko||'').toLowerCase()));
-    allSuplierList=filteredSup; suplierMap={};
-    const sel=document.getElementById('edit_namasuplier_select');
-    sel.innerHTML='<option value="">-- Pilih Nama Suplier --</option>';
-    filteredSup.forEach(sup=>{
-      const idVal = normalizeKey(sup.idsuplier);
-      const nama = sup.namatoko || idVal;
-      if(idVal) suplierMap[normId(idVal)] = nama;
-      const o=document.createElement('option');
-      o.value = idVal;
-      o.textContent = `${nama} (${idVal})`;
-      sel.appendChild(o);
-    });
-  }
+  allSuplierRaw = Array.isArray(data) ? data : [];
+  applySuplierFilterBySppg(getActiveFormSppg());
 }
+
 function onSuplierSelectChange(id){ document.getElementById('edit_idsuplier').value=id||''; }
+
 async function fetchBarangData(){
   const tbody=document.getElementById('barangTableBody');
   document.getElementById('selectAllCheckbox').checked=false; updateBulkDeleteButton();
@@ -219,19 +294,27 @@ async function fetchBarangData(){
   if(hasAllSppgAccess()){
     await initSppgFilterForAllAccess([], allBarangData);
   }
-  filterData(); populateDatalist(allBarangData);
+  filterData();
+  populateDatalist(allBarangData);
 }
+
 function populateDatalist(data){
+  const activeSppg = getActiveFormSppg();
+  const rows = activeSppg
+    ? (data || []).filter(i => normSppg(i.idsppg) === activeSppg)
+    : (data || []);
   const dl=document.getElementById('barangList'); dl.innerHTML='';
-  [...new Set(data.map(i=>i.namabarang).filter(Boolean))].forEach(n=>{ const o=document.createElement('option'); o.value=n; dl.appendChild(o); });
+  [...new Set(rows.map(i=>i.namabarang).filter(Boolean))].forEach(n=>{ const o=document.createElement('option'); o.value=n; dl.appendChild(o); });
 }
+
 function resolveNamaSuplier(idsuplier){
   if(!idsuplier) return '-';
   const k=normId(idsuplier);
   if(suplierMap[k]) return suplierMap[k];
-  const f=allSuplierList.find(s=>normId(s.idsuplier)===k);
+  const f = allSuplierRaw.find(s=>normId(s.idsuplier)===k) || allSuplierList.find(s=>normId(s.idsuplier)===k);
   return f ? (f.namatoko||f.idsuplier) : idsuplier;
 }
+
 function renderTable(data){
   const tbody=document.getElementById('barangTableBody');
   document.getElementById('selectAllCheckbox').checked=false;
@@ -246,10 +329,12 @@ function renderTable(data){
   });
   updateBulkDeleteButton();
 }
+
 function updateSummaryCards(data){
   document.getElementById('statTotalBarang').textContent=data.length.toLocaleString('id-ID');
   document.getElementById('statTotalKategori').textContent=new Set(data.map(i=>i.kategorilpdh).filter(Boolean)).size.toLocaleString('id-ID');
 }
+
 function filterData(){
   const selectedSppg = hasAllSppgAccess()
     ? normSppg(document.getElementById('filterSppg')?.value || 'ALL')
@@ -268,6 +353,7 @@ function filterData(){
   });
   renderTable(filtered); updateSummaryCards(filtered);
 }
+
 function toggleSelectAll(src){ document.querySelectorAll('.row-checkbox').forEach(cb=>cb.checked=src.checked); updateBulkDeleteButton(); }
 function updateBulkDeleteButton(){
   if(!izinHalaman.can_delete) return;
@@ -306,29 +392,35 @@ function setFormDisabled(st){
 }
 function openAddModal(){
   if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  if(allSuplierRaw.length === 0) fetchSuplierList();
   document.getElementById('editForm').reset();
   document.getElementById('edit_idmasterbarang').value='';
   document.getElementById('edit_idsuplier').value='';
+
+  let selectedSppg = '';
   if(!hasAllSppgAccess() && currentIdSppg){
-    document.getElementById('edit_idsppg').value=currentIdSppg;
+    selectedSppg = currentIdSppg;
   } else if(hasAllSppgAccess()){
     const selSppg = document.getElementById('filterSppg')?.value;
     if(selSppg && normSppg(selSppg) !== 'ALL'){
-      document.getElementById('edit_idsppg').value = selSppg;
+      selectedSppg = selSppg;
     }
   }
+  document.getElementById('edit_idsppg').value = selectedSppg;
+
   document.getElementById('edit_namasuplier_select').classList.remove('hidden');
   document.getElementById('edit_namasuplier_select').disabled=false;
   document.getElementById('edit_namasuplier_text').classList.add('hidden');
   document.getElementById('edit_namasuplier_warning').classList.add('hidden');
   setFormDisabled(false);
+  syncFormBySelectedSppg(selectedSppg, false);
   document.getElementById('btnSubmitForm').style.display='inline-block';
   document.getElementById('btnSubmitForm').textContent='Simpan';
   document.getElementById('modalTitle').textContent='Tambah Data Barang Baru';
   document.getElementById('editModal').classList.remove('hidden');
 }
 async function openViewModal(idmasterbarang){
-  if(Object.keys(suplierMap).length===0) await fetchSuplierList();
+  if(allSuplierRaw.length===0) await fetchSuplierList();
   const { data, error } = await _supabase.rpc('get_master_barang_by_id',{p_id:String(idmasterbarang)});
   if(error||!data){ alert('Gagal ambil detail.'); return; }
   const d=Array.isArray(data)?data[0]:data;
@@ -340,12 +432,18 @@ async function openViewModal(idmasterbarang){
   document.getElementById('edit_idmasterbarang').value=d.idmasterbarang;
   document.getElementById('edit_idsppg').value=d.idsppg||'';
   document.getElementById('edit_idsuplier').value=d.idsuplier||'';
+  syncFormBySelectedSppg(d.idsppg || '', true);
+
   const sel=document.getElementById('edit_namasuplier_select'), txt=document.getElementById('edit_namasuplier_text'), warn=document.getElementById('edit_namasuplier_warning');
   let nama='-', found=false;
   if(d.idsuplier){
     const rawId = normalizeKey(d.idsuplier);
     const k = normId(rawId);
-    if(suplierMap[k]){
+    const supFromRaw = allSuplierRaw.find(s => normId(s.idsuplier) === k);
+    if(supFromRaw && supFromRaw.namatoko){
+      nama = supFromRaw.namatoko;
+      found = true;
+    } else if(suplierMap[k]){
       nama = suplierMap[k];
       found = true;
     } else {
@@ -385,9 +483,16 @@ async function openViewModal(idmasterbarang){
 }
 function onNamaBarangChange(val){
   if(!izinHalaman.can_edit && document.getElementById('edit_idmasterbarang').value) return;
-  const f=allBarangData.find(i=>i.namabarang && i.namabarang.toLowerCase()===val.toLowerCase());
+  const activeSppg = getActiveFormSppg();
+  const candidates = activeSppg
+    ? allBarangData.filter(i => normSppg(i.idsppg) === activeSppg)
+    : allBarangData;
+  const f = candidates.find(i=>i.namabarang && i.namabarang.toLowerCase()===val.toLowerCase())
+    || (!activeSppg ? allBarangData.find(i=>i.namabarang && i.namabarang.toLowerCase()===val.toLowerCase()) : null);
   if(f){
-    document.getElementById('edit_idsppg').value=(!hasAllSppgAccess() && currentIdSppg) ? currentIdSppg : (f.idsppg||'');
+    const nextSppg = (!hasAllSppgAccess() && currentIdSppg) ? currentIdSppg : (f.idsppg||'');
+    document.getElementById('edit_idsppg').value = nextSppg;
+    syncFormBySelectedSppg(nextSppg, false);
     document.getElementById('edit_jenisbarang').value=f.jenisbarang||'';
     document.getElementById('edit_kategoribarang').value=f.kategoribarang||'';
     document.getElementById('edit_kategorilpdh').value=f.kategorilpdh||'';
