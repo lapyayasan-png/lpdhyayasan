@@ -172,7 +172,7 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <div class="px-5 py-3.5 bg-[#49c5b6] text-white flex justify-between items-center"><h3 class="font-bold text-sm"><i class="fa-solid fa-file-excel mr-1.5"></i>Input Massal RAB Bahan Baku (Copy-Paste Excel)</h3><button type="button" onclick="closeModalInput()">✕</button></div>
 <div class="p-5 space-y-4 overflow-y-auto flex-1">
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-3.5 bg-slate-50 border rounded-xl">
-<div><label class="block text-xs font-semibold mb-1">ID SPPG *</label><input id="input_idsppg" list="listSppg" placeholder="Contoh: VVJW3C8J" required oninput="validasiUlangGrid()" onchange="validasiUlangGrid()" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-mono"><datalist id="listSppg"></datalist></div>
+<div><label class="block text-xs font-semibold mb-1">ID SPPG *</label><input id="input_idsppg" list="listSppg" placeholder="Contoh: VVJW3C8J" required oninput="onFormSppgChanged()" onchange="onFormSppgChanged()" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-mono"><datalist id="listSppg"></datalist></div>
 <div><label class="block text-xs font-semibold mb-1">Tanggal Transaksi *</label><input type="date" id="input_tanggal" required onchange="validasiUlangGrid()" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white"></div>
 <div><label class="block text-xs font-semibold mb-1">Status RAB Awal</label><select id="input_statusrab" class="w-full px-3 py-1.5 border rounded-lg text-xs bg-white font-medium"><option value="Draft" selected>Draft</option><option value="Final">Final</option></select></div>
 </div>
@@ -180,7 +180,8 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <div class="p-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Count Baris Data</span><span id="modalCountData" class="text-lg font-extrabold">0</span></div>
 <div class="p-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Sum Jumlah</span><span id="modalSumJumlah" class="text-lg font-extrabold">Rp 0</span></div>
 </div>
-<div class="flex flex-wrap justify-between items-center gap-2"><p class="text-xs text-slate-500">Isi <strong>Tanggal Transaksi</strong> dulu, lalu <strong>Paste (Ctrl+V)</strong> dari Excel di kolom <strong>Nama Barang</strong> & <strong>Quantity</strong>.</p><button type="button" onclick="tambahBarisGrid()" class="px-3 py-1 bg-slate-100 border rounded-lg text-xs font-semibold">+ Tambah Baris</button></div>
+<div class="flex flex-wrap justify-between items-center gap-2"><p class="text-xs text-slate-500">Isi <strong>ID SPPG</strong> & <strong>Tanggal Transaksi</strong> dulu, lalu ketik atau <strong>Paste (Ctrl+V)</strong> dari Excel di kolom <strong>Nama Barang</strong> & <strong>Quantity</strong> (terfilter otomatis sesuai ID SPPG).</p><button type="button" onclick="tambahBarisGrid()" class="px-3 py-1 bg-slate-100 border rounded-lg text-xs font-semibold">+ Tambah Baris</button></div>
+<datalist id="listBarangSppg"></datalist>
 <div class="overflow-x-auto border border-slate-300 rounded-lg max-h-[380px] overflow-y-auto">
 <table class="excel-grid text-xs">
 <thead class="bg-slate-200 sticky top-0 z-10"><tr><th class="w-9 text-center">#</th><th class="w-28">ID Barang</th><th class="w-48">Nama Barang *</th><th class="w-24">Quantity *</th><th class="w-20">Satuan</th><th class="w-28">Jenis</th><th class="w-28">Kat. Barang</th><th class="w-28">Kat. LPDH</th><th class="w-28 text-right">Harga Satuan</th><th class="w-28 text-right">Jumlah</th><th class="w-28 text-center">Tgl Update</th><th class="w-10 text-center">Hapus</th></tr></thead>
@@ -297,6 +298,13 @@ function onFilterSppgChange(){
   if(!document.getElementById('modalUbahStatus').classList.contains('hidden')){
     renderModalStatusList();
   }
+  if(!document.getElementById('modalTambahRAB').classList.contains('hidden') && isSuperuser(currentProfil)){
+    const sel = getSelectedSuperuserSppg();
+    if(sel && sel !== 'ALL'){
+      document.getElementById('input_idsppg').value = document.getElementById('filterSppg')?.value || '';
+    }
+    onFormSppgChanged();
+  }
 }
 
 function onPanelTanggalChange(){
@@ -319,14 +327,21 @@ function onFilterTanggalRangeChange(){
   terapkanFilter();
 }
 
+// Mengambil ID SPPG aktif pada form input modal
 function getLookupIdSppg(){
-  const rawInput = document.getElementById('input_idsppg')?.value;
   if(harusFilterSppg(currentProfil)){
     return getMyIdSppg(currentProfil);
   }
-  return String(rawInput || '').trim();
+  const rawInput = String(document.getElementById('input_idsppg')?.value || '').trim();
+  if(rawInput) return rawInput;
+
+  const selFilter = getSelectedSuperuserSppg();
+  if(selFilter && selFilter !== 'ALL') return selFilter;
+
+  return '';
 }
 
+// Memfilter Master Barang secara ketat berdasarkan ID SPPG terpilih di form
 function getFilteredMasterBarang(targetIdSppg = ''){
   const activeSppg = normKey(targetIdSppg || getLookupIdSppg());
   return masterBarangList.filter(item => {
@@ -334,11 +349,28 @@ function getFilteredMasterBarang(targetIdSppg = ''){
     if(harusFilterSppg(currentProfil)){
       return normKey(item.idsppg) === normKey(getMyIdSppg(currentProfil));
     }
-    if(activeSppg && item.idsppg != null && String(item.idsppg).trim() !== ''){
+    if(activeSppg){
       return normKey(item.idsppg) === activeSppg;
     }
     return true;
   });
+}
+
+// Memperbarui datalist nama barang sesuai ID SPPG terpilih di form
+function refreshBarangDatalistForm(targetIdSppg = ''){
+  const dl = document.getElementById('listBarangSppg');
+  if(!dl) return;
+  const list = getFilteredMasterBarang(targetIdSppg);
+  const uniqueNames = [...new Set(list.map(i => String(i.namabarang || '').trim()).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, 'id', { sensitivity:'base' }));
+  dl.innerHTML = uniqueNames.map(n => `<option value="${n}"></option>`).join('');
+}
+
+// Dipanggil saat ID SPPG di form berubah
+function onFormSppgChanged(){
+  const sppg = getLookupIdSppg();
+  refreshBarangDatalistForm(sppg);
+  validasiUlangGrid();
 }
 
 async function checkAuthAndLoad(){
@@ -374,6 +406,7 @@ async function checkAuthAndLoad(){
   document.getElementById('statusModalTanggal').value = today;
 
   await Promise.all([loadMasterBarang(), loadMasterKPM()]);
+  refreshBarangDatalistForm(getLookupIdSppg());
   await loadDataRAB();
 }
 
@@ -471,7 +504,6 @@ function updateAllPanels(filteredRows){
 
   document.getElementById('panelTanggalInfo').textContent = `Periode: ${periodeLabel}`;
 
-  // Hitung status Draft & Final dari data RAB yang sudah terfilter
   let cD = 0, nD = 0, cF = 0, nF = 0;
   (filteredRows || []).forEach(i=>{
     const nom = parseFloat(i.jumlah) || 0;
@@ -505,7 +537,6 @@ function updateAllPanels(filteredRows){
     lbl.textContent = 'RAB Draft';
   }
 
-  // Hitung Pagu Anggaran stagnan dari master_kpm (status = 'Aktif') pada idsppg yang terpilih
   const scopedKpm = getActiveSppgScopeRows(masterKpmList).filter(k =>
     k.is_deleted !== true && normKey(k.status) === 'aktif'
   );
@@ -518,7 +549,6 @@ function updateAllPanels(filteredRows){
     totalPaketBesar += Number(k.jumlahpaketbesar ?? k.jumlah_paket_besar ?? 0) || 0;
   });
 
-  // Pengali: jumlah hari dari tanggal awal dan tanggal akhir yang terpilih
   const jumlahHari = hitungJumlahHariTerpilih(s, e, tglPanel);
 
   const paguKecilPerHari = totalPaketKecil * HARGA_PAKET_KECIL;
@@ -537,7 +567,6 @@ function updateAllPanels(filteredRows){
   document.getElementById('paguTotalAnggaran').textContent = fmtRp(totalPagu);
   document.getElementById('paguDetailTotal').textContent = `Per hari: ${fmtRp(paguTotalPerHari)}`;
 
-  // Hitung Selisih Lebih / Kurang (Pagu dikurangi RAB terfilter)
   const totalRabTerfilter = (filteredRows || []).reduce((sum, i) => sum + (parseFloat(i.jumlah) || 0), 0);
   const selisih = totalPagu - totalRabTerfilter;
 
@@ -697,6 +726,7 @@ function openModalInput(){
   if(isSuperuser(currentProfil) && getSelectedSuperuserSppg() !== 'ALL'){
     document.getElementById('input_idsppg').value = document.getElementById('filterSppg')?.value || '';
   }
+  refreshBarangDatalistForm(getLookupIdSppg());
   document.getElementById('excelGridBody').innerHTML = '';
   for(let i=0;i<10;i++) tambahBarisGrid();
   document.getElementById('modalTambahRAB').classList.remove('hidden');
@@ -705,7 +735,7 @@ function closeModalInput(){ document.getElementById('modalTambahRAB').classList.
 
 function tambahBarisGrid(){
   const tbody = document.getElementById('excelGridBody'), tr = document.createElement('tr');
-  tr.innerHTML = `<td class="text-center text-slate-400 font-semibold">${tbody.rows.length+1}</td><td><input class="grid-input bg-slate-50 font-mono idmasterbarang" readonly placeholder="-"></td><td><input class="grid-input namabarang" placeholder="Ketik / Paste..." oninput="autoisiBarang(this)" onpaste="handleMultiPaste(event,this,0)"></td><td><input type="number" step="any" min="0" class="grid-input quantity" placeholder="0" oninput="hitungBaris(this)" onpaste="handleMultiPaste(event,this,1)"></td><td><input class="grid-input bg-slate-50 satuan" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 jenisbarang" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 kategoribarang" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 kategorilpdh" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 text-right hargasatuan" readonly value="0"></td><td><input class="grid-input bg-slate-50 text-right font-bold text-emerald-700 jumlah" readonly value="0"></td><td><input class="grid-input bg-slate-50 text-center tanggalupdateharga" readonly placeholder="-"></td><td class="text-center"><button type="button" onclick="hapusBarisGrid(this)" class="text-red-500">✕</button></td>`;
+  tr.innerHTML = `<td class="text-center text-slate-400 font-semibold">${tbody.rows.length+1}</td><td><input class="grid-input bg-slate-50 font-mono idmasterbarang" readonly placeholder="-"></td><td><input list="listBarangSppg" class="grid-input namabarang" placeholder="Ketik / Paste..." oninput="autoisiBarang(this)" onpaste="handleMultiPaste(event,this,0)"></td><td><input type="number" step="any" min="0" class="grid-input quantity" placeholder="0" oninput="hitungBaris(this)" onpaste="handleMultiPaste(event,this,1)"></td><td><input class="grid-input bg-slate-50 satuan" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 jenisbarang" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 kategoribarang" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 kategorilpdh" readonly placeholder="-"></td><td><input class="grid-input bg-slate-50 text-right hargasatuan" readonly value="0"></td><td><input class="grid-input bg-slate-50 text-right font-bold text-emerald-700 jumlah" readonly value="0"></td><td><input class="grid-input bg-slate-50 text-center tanggalupdateharga" readonly placeholder="-"></td><td class="text-center"><button type="button" onclick="hapusBarisGrid(this)" class="text-red-500">✕</button></td>`;
   tbody.appendChild(tr); updateStatistikModal();
 }
 function hapusBarisGrid(btn){ btn.closest('tr').remove(); document.querySelectorAll('#excelGridBody tr').forEach((tr,i)=>tr.cells[0].textContent=i+1); updateStatistikModal(); }
@@ -789,7 +819,7 @@ async function simpanDataMassal(){
     if(!nama && qty===0) continue;
     if(!nama || qty<=0){ alert(`Baris ke-${idx+1}: Nama Barang dan Quantity wajib diisi!`); return; }
     const satuan = r.querySelector('.satuan').value.trim(), harga = parseFloat(r.querySelector('.hargasatuan').value)||0;
-    if(!satuan || harga<=0){ alert(`Baris ke-${idx+1} (${nama}): Barang tidak ditemukan di master_barang atau harga 0.`); return; }
+    if(!satuan || harga<=0){ alert(`Baris ke-${idx+1} (${nama}): Barang tidak ditemukan di master_barang untuk ID SPPG ${idsppg} atau harga 0.`); return; }
     payload.push({
       idmasterbarang: r.querySelector('.idmasterbarang').value.trim()||null, idsppg, tanggal: tgl,
       jenisbarang: r.querySelector('.jenisbarang').value.trim()||null, kategoribarang: r.querySelector('.kategoribarang').value.trim()||null,
