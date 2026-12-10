@@ -148,7 +148,17 @@
                         Kelola Usulan, Maker, &amp; Approval dari tabel <code class="small">maker</code>. Klik <strong>Nama Maker</strong> untuk lihat/lengkapi suplier.
                     </p>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <!-- Filter ID SPPG Khusus Superuser (disembunyikan default untuk user cabang) -->
+                    <div id="wrapperFilterSppgTarik" class="input-group input-group-sm d-none" style="width: auto; min-width: 230px;">
+                        <span class="input-group-text bg-white text-success fw-semibold" title="Filter ID SPPG (Khusus Superuser)">
+                            <i class="bi bi-building me-1"></i>SPPG
+                        </span>
+                        <select id="filterSppgSelect" class="form-select form-select-sm bg-white" onchange="onSppgFilterChange()">
+                            <option value="">Semua ID SPPG</option>
+                        </select>
+                    </div>
+
                     <button type="button" id="btnTarikDataMaker" class="btn btn-outline-primary btn-sm px-3 fw-semibold shadow-sm" onclick="tarikDataMaker()">
                         <i class="bi bi-arrow-repeat me-1"></i> Tarik Data Maker
                     </button>
@@ -505,6 +515,10 @@
             return fields.every(v => String(v ?? '').trim() !== '');
         }
 
+        function isSuperuserRole() {
+            return currentUserProfile?.role === 'superuser';
+        }
+
         async function resolveUserContext(session) {
             const email = session.user.email || '';
             const fallbackName = email ? email.split('@')[0] : 'User';
@@ -535,6 +549,49 @@
             };
         }
 
+        async function loadDropdownSppgSuperuser() {
+            const wrapper = document.getElementById('wrapperFilterSppgTarik');
+            const selectEl = document.getElementById('filterSppgSelect');
+            if (!wrapper || !selectEl) return;
+
+            if (!isSuperuserRole()) {
+                wrapper.classList.add('d-none');
+                return;
+            }
+
+            wrapper.classList.remove('d-none');
+
+            const { data, error } = await _supabase
+                .from('master_sppg')
+                .select('idsppg, nama_sppg')
+                .order('idsppg', { ascending: true });
+
+            if (error) {
+                console.error('Gagal memuat daftar master_sppg:', error);
+                return;
+            }
+
+            selectEl.innerHTML = '<option value="">Semua ID SPPG</option>';
+            (data || []).forEach(row => {
+                const kode = String(row.idsppg ?? '').trim();
+                if (!kode) return;
+                const opt = document.createElement('option');
+                opt.value = kode;
+                opt.textContent = row.nama_sppg ? `${kode} - ${row.nama_sppg}` : kode;
+                selectEl.appendChild(opt);
+            });
+        }
+
+        function onSppgFilterChange() {
+            const selectEl = document.getElementById('filterSppgSelect');
+            const badgeEl = document.getElementById('userSppgBadge');
+            if (isSuperuserRole() && selectEl && badgeEl) {
+                const dipilih = selectEl.value.trim();
+                badgeEl.textContent = dipilih ? `SPPG: ${dipilih}` : 'Semua SPPG';
+            }
+            terapkanFilter();
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
             detailMakerModalInstance = new bootstrap.Modal(document.getElementById('modalDetailMaker'));
             eksekusiModalInstance = new bootstrap.Modal(document.getElementById('modalEksekusi'));
@@ -560,6 +617,7 @@
                 document.getElementById('userSppgBadge').textContent = `SPPG: ${currentUserProfile.idsppg}`;
             }
 
+            await loadDropdownSppgSuperuser();
             await loadDataMaker();
         });
 
@@ -599,19 +657,30 @@
 
         async function tarikDataMaker() {
             const btn = document.getElementById('btnTarikDataMaker');
-            const sppgFilter = (
+            let sppgFilter = null;
+
+            if (isSuperuserRole()) {
+                sppgFilter = document.getElementById('filterSppgSelect')?.value?.trim() || null;
+            } else if (
                 currentUserProfile &&
                 !['superuser', 'plokeuangan'].includes(currentUserProfile.role) &&
                 currentUserProfile.idsppg
-            ) ? currentUserProfile.idsppg : null;
+            ) {
+                sppgFilter = currentUserProfile.idsppg;
+            }
 
             btn.disabled = true;
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Menarik...';
+
             const { data, error } = await _supabase.rpc('fn_sync_maker_from_pra_maker', {
                 p_idsppg: sppgFilter,
                 p_dari_tanggalbast: null,
                 p_sampai_tanggalbast: null
             });
+
             btn.disabled = false;
+            btn.innerHTML = originalHtml;
 
             if (error) {
                 alert('Gagal menarik data ke tabel maker: ' + error.message);
@@ -619,7 +688,8 @@
             }
 
             await loadDataMaker();
-            alert(`Penarikan data ke tabel maker selesai. Baris baru masuk: ${data ?? 0}`);
+            const labelSppg = sppgFilter ? ` (SPPG: ${sppgFilter})` : ' (Semua SPPG)';
+            alert(`Penarikan data ke tabel maker${labelSppg} selesai. Baris diproses: ${data ?? 0}`);
         }
 
         function isiDropdownJenisBarang(dataList) {
@@ -675,6 +745,9 @@
             const keyword = document.getElementById('filterKeyword').value.toLowerCase().trim();
             const jenisPilihan = document.getElementById('filterJenisBarangSelect').value;
             const tglPilihan = document.getElementById('filterTanggalSelect').value;
+            const sppgPilihan = isSuperuserRole()
+                ? (document.getElementById('filterSppgSelect')?.value?.trim() || '')
+                : '';
             const btnEksekusi = document.getElementById('btnBukaEksekusi');
 
             if (!tglPilihan) {
@@ -685,9 +758,11 @@
                 btnEksekusi.title = 'Klik untuk eksekusi data terfilter';
             }
 
-            updatePanelStatistik(globalMaker, { keyword, jenisPilihan, tglPilihan });
+            updatePanelStatistik(globalMaker, { keyword, jenisPilihan, tglPilihan, sppgPilihan });
 
             filteredCurrentData = globalMaker.filter(item => {
+                const matchSppg = !sppgPilihan || String(item.idsppg ?? '').trim() === sppgPilihan;
+
                 const matchKeyword = !keyword || [
                     item.idmaker,
                     item.idsppg,
@@ -725,7 +800,7 @@
                     matchPanel = aprove;
                 }
 
-                return matchKeyword && matchJenis && matchTanggal && matchPanel;
+                return matchSppg && matchKeyword && matchJenis && matchTanggal && matchPanel;
             });
 
             renderTabelUtama(filteredCurrentData);
@@ -733,6 +808,9 @@
 
         function updatePanelStatistik(dataList, filterContext) {
             const baseList = dataList.filter(item => {
+                const matchSppg = !filterContext.sppgPilihan ||
+                    String(item.idsppg ?? '').trim() === filterContext.sppgPilihan;
+
                 const matchKeyword = !filterContext.keyword || [
                     item.idmaker,
                     item.idsppg,
@@ -754,7 +832,7 @@
                     const itemDate = item.tanggalbast ? String(item.tanggalbast).split('T')[0] : '';
                     matchTanggal = (itemDate === filterContext.tglPilihan);
                 }
-                return matchKeyword && matchJenis && matchTanggal;
+                return matchSppg && matchKeyword && matchJenis && matchTanggal;
             });
 
             const sumBelumUsulan = baseList
@@ -828,6 +906,11 @@
             document.getElementById('filterKeyword').value = '';
             document.getElementById('filterJenisBarangSelect').value = '';
             document.getElementById('filterTanggalSelect').value = '';
+            if (isSuperuserRole()) {
+                const selectSppg = document.getElementById('filterSppgSelect');
+                if (selectSppg) selectSppg.value = '';
+                document.getElementById('userSppgBadge').textContent = 'Semua SPPG';
+            }
             activePanelFilter = '';
             terapkanFilter();
         }
