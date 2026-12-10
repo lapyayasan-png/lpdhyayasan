@@ -516,7 +516,11 @@
         }
 
         function isSuperuserRole() {
-            return currentUserProfile?.role === 'superuser';
+            if (!currentUserProfile) return false;
+            const r = String(currentUserProfile.role || '').toLowerCase();
+            if (['superuser', 'super_user', 'super user', 'plokeuangan'].includes(r)) return true;
+            // Jika user tidak terikat ke idsppg cabang mana pun (mode Semua SPPG), tampilkan filter SPPG
+            return !currentUserProfile.idsppg;
         }
 
         async function resolveUserContext(session) {
@@ -530,22 +534,39 @@
             try {
                 const { data: petugas } = await _supabase
                     .from('master_petugas')
-                    .select('nama, idsppg')
+                    .select('*')
                     .eq('email', email)
                     .maybeSingle();
 
                 if (petugas) {
                     nama = petugas.nama || nama;
                     idsppg = petugas.idsppg || idsppg;
+                    role = petugas.role || petugas.jabatan || role;
                 }
             } catch (_) {}
+
+            if (!role) {
+                try {
+                    const { data: adminCab } = await _supabase
+                        .from('admin_cabang')
+                        .select('*')
+                        .eq('email', email)
+                        .maybeSingle();
+
+                    if (adminCab) {
+                        nama = adminCab.nama || nama;
+                        idsppg = adminCab.idsppg || idsppg;
+                        role = adminCab.role || role;
+                    }
+                } catch (_) {}
+            }
 
             return {
                 id: session.user.id,
                 email,
                 nama,
-                role: (role || '').toLowerCase(),
-                idsppg: idsppg || ''
+                role: String(role || '').trim().toLowerCase(),
+                idsppg: String(idsppg || '').trim()
             };
         }
 
@@ -563,7 +584,7 @@
 
             const { data, error } = await _supabase
                 .from('master_sppg')
-                .select('idsppg, nama_sppg')
+                .select('*')
                 .order('idsppg', { ascending: true });
 
             if (error) {
@@ -575,9 +596,10 @@
             (data || []).forEach(row => {
                 const kode = String(row.idsppg ?? '').trim();
                 if (!kode) return;
+                const namaSppg = row.nama_sppg || row.namasppg || '';
                 const opt = document.createElement('option');
                 opt.value = kode;
-                opt.textContent = row.nama_sppg ? `${kode} - ${row.nama_sppg}` : kode;
+                opt.textContent = namaSppg ? `${kode} - ${namaSppg}` : kode;
                 selectEl.appendChild(opt);
             });
         }
