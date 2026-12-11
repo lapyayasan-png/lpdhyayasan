@@ -214,7 +214,7 @@
             <div class="card shadow-sm bg-white">
                 <div class="card-header bg-white py-3 border-bottom border-light d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <button id="btnBukaEksekusi" type="button" class="btn btn-success btn-sm px-3 shadow-sm fw-semibold" onclick="bukaFormEksekusi()" disabled title="Pilih tanggal terlebih dahulu untuk mengaktifkan">
+                        <button id="btnBukaEksekusi" type="button" class="btn btn-success btn-sm px-3 shadow-sm fw-semibold" onclick="bukaFormEksekusi()" disabled title="Pilih tanggal BAST terlebih dahulu untuk mengaktifkan tombol eksekusi">
                             <i class="bi bi-lightning-charge-fill me-1"></i> Eksekusi
                         </button>
 
@@ -225,11 +225,15 @@
                             </select>
                         </div>
 
-                        <div class="input-group" style="max-width: 210px;">
-                            <span class="input-group-text bg-light small text-muted"><i class="bi bi-calendar-event"></i></span>
-                            <select id="filterTanggalSelect" class="form-select form-select-sm bg-light" onchange="terapkanFilter()">
-                                <option value="">Semua Tanggal BAST</option>
-                            </select>
+                        <!-- Filter Kalender Tanggal BAST -->
+                        <div class="input-group" style="width: auto;">
+                            <span class="input-group-text bg-light small text-muted" title="Filter Tanggal BAST">
+                                <i class="bi bi-calendar-event me-1"></i>Tgl BAST
+                            </span>
+                            <input type="date" id="filterTanggalInput" class="form-control form-control-sm bg-light" onchange="onTanggalFilterChange()" title="Pilih Tanggal BAST">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearTanggalFilter()" title="Hapus Filter Tanggal">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
                         </div>
 
                         <div class="input-group" style="max-width: 260px;">
@@ -647,6 +651,20 @@
             terapkanFilter();
         }
 
+        function onTanggalFilterChange() {
+            currentPage = 1;
+            terapkanFilter();
+        }
+
+        function clearTanggalFilter() {
+            const inputTgl = document.getElementById('filterTanggalInput');
+            if (inputTgl && inputTgl.value) {
+                inputTgl.value = '';
+                currentPage = 1;
+                terapkanFilter();
+            }
+        }
+
         function onPageSizeChange() {
             currentPage = 1;
             renderTabelUtama(filteredCurrentData);
@@ -727,7 +745,6 @@
             });
 
             isiDropdownJenisBarang(globalMaker);
-            isiDropdownTanggal(globalMaker);
             currentPage = 1;
             terapkanFilter();
         }
@@ -801,33 +818,6 @@
             }
         }
 
-        function isiDropdownTanggal(dataList) {
-            const selectEl = document.getElementById('filterTanggalSelect');
-            const currentValue = selectEl.value;
-            const frag = document.createDocumentFragment();
-
-            const defaultOpt = document.createElement('option');
-            defaultOpt.value = '';
-            defaultOpt.textContent = 'Semua Tanggal BAST';
-            frag.appendChild(defaultOpt);
-
-            const uniqueDates = [...new Set(dataList
-                .map(item => item.tanggalbast ? String(item.tanggalbast).split('T')[0] : null)
-                .filter(Boolean)
-            )].sort().reverse();
-
-            uniqueDates.forEach(tgl => {
-                const opt = document.createElement('option');
-                opt.value = tgl;
-                opt.textContent = formatTanggal(tgl);
-                frag.appendChild(opt);
-            });
-
-            selectEl.innerHTML = '';
-            selectEl.appendChild(frag);
-            selectEl.value = currentValue;
-        }
-
         function filterByPanel(statusType) {
             activePanelFilter = (activePanelFilter === statusType) ? '' : statusType;
             currentPage = 1;
@@ -837,7 +827,7 @@
         function terapkanFilter() {
             const keyword = document.getElementById('filterKeyword').value.toLowerCase().trim();
             const jenisPilihan = document.getElementById('filterJenisBarangSelect').value;
-            const tglPilihan = document.getElementById('filterTanggalSelect').value;
+            const tglPilihan = document.getElementById('filterTanggalInput').value;
             const sppgPilihan = isSuperuserRole()
                 ? (document.getElementById('filterSppgSelect')?.value?.trim() || '')
                 : '';
@@ -998,7 +988,7 @@
         function resetFilter() {
             document.getElementById('filterKeyword').value = '';
             document.getElementById('filterJenisBarangSelect').value = '';
-            document.getElementById('filterTanggalSelect').value = '';
+            document.getElementById('filterTanggalInput').value = '';
             if (isSuperuserRole()) {
                 const selectSppg = document.getElementById('filterSppgSelect');
                 if (selectSppg) selectSppg.value = '';
@@ -1179,7 +1169,7 @@
         }
 
         function bukaFormEksekusi() {
-            const tglPilihan = document.getElementById('filterTanggalSelect').value;
+            const tglPilihan = document.getElementById('filterTanggalInput').value;
             if (!tglPilihan) {
                 alert('Silakan pilih tanggal BAST terlebih dahulu pada filter di atas!');
                 return;
