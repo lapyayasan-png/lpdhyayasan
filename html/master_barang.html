@@ -30,7 +30,14 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 </div>
 
 <div class="bg-white border rounded-xl p-6">
-<div class="flex flex-wrap justify-between items-center gap-4 mb-6"><div><h2 class="text-lg font-bold">Daftar Data Barang</h2><p class="text-xs text-slate-500">Kelola rincian item, harga satuan, kategori LPDH, dan pembaruan harga.</p></div><div class="flex gap-3"><button id="btnBulkDelete" onclick="bulkDeleteBarang()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold">Hapus Terpilih (<span id="selectedCount">0</span>)</button><button id="btnTambahBarang" onclick="openAddModal()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-sm font-semibold">+ Tambah Barang</button></div></div>
+<div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+<div><h2 class="text-lg font-bold">Daftar Data Barang</h2><p class="text-xs text-slate-500">Kelola rincian item, harga satuan, kategori LPDH, dan pembaruan harga.</p></div>
+<div class="flex flex-wrap gap-3">
+<button id="btnBulkDelete" onclick="bulkDeleteBarang()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold">Hapus Terpilih (<span id="selectedCount">0</span>)</button>
+<button id="btnInputMasal" onclick="openBulkInputModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold"><i class="fa-solid fa-table-cells-large mr-1.5"></i>Input Masal</button>
+<button id="btnTambahBarang" onclick="openAddModal()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-sm font-semibold">+ Tambah Barang</button>
+</div>
+</div>
 <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6 bg-slate-50 p-4 rounded-xl border">
 <div id="filterSppgWrapper" class="hidden md:col-span-3">
 <label for="filterSppg" class="block text-xs font-semibold mb-1">Filter ID SPPG</label>
@@ -46,6 +53,84 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 </div>
 </div>
 </main>
+</div>
+
+<!-- MODAL INPUT MASAL DARI EXCEL -->
+<div id="bulkInputModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4 overflow-y-auto">
+<div class="bg-white rounded-xl w-full max-w-[96vw] overflow-hidden my-6 shadow-2xl">
+<div class="px-6 py-4 bg-indigo-600 text-white flex justify-between items-center">
+<div>
+<h3 class="font-bold text-base"><i class="fa-solid fa-file-excel mr-2"></i>Input Masal Barang (Copy-Paste Nama Barang dari Excel)</h3>
+<p class="text-xs text-indigo-100 mt-0.5">Tempelkan daftar Nama Barang (1 baris = 1 nama barang), lalu edit kolom apa pun sebelum disimpan.</p>
+</div>
+<button type="button" onclick="closeBulkInputModal()" class="text-white hover:text-indigo-200 text-lg font-bold">✕</button>
+</div>
+
+<div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 bg-slate-50 p-4 rounded-xl border">
+<div class="lg:col-span-6">
+<label for="bulkPasteArea" class="block text-xs font-bold text-slate-700 mb-1">1. Copy-Paste Nama Barang dari Excel (1 per baris)</label>
+<textarea id="bulkPasteArea" rows="4" placeholder="Contoh:&#10;Beras Premium&#10;Gula Pasir&#10;Minyak Goreng" class="w-full px-3 py-2 border rounded-lg text-sm bg-white font-mono"></textarea>
+</div>
+<div class="lg:col-span-6 flex flex-col justify-between gap-3">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<div>
+<label for="bulkDefaultSppg" class="block text-xs font-bold text-slate-700 mb-1">ID SPPG Acuan / Default</label>
+<input id="bulkDefaultSppg" list="listSppg" placeholder="Otomatis dari filter SPPG..." class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+</div>
+<div>
+<label for="bulkDefaultTanggal" class="block text-xs font-bold text-slate-700 mb-1">Tanggal Update Default (Opsional)</label>
+<input type="text" id="bulkDefaultTanggal" placeholder="YYYY-MM-DD atau DD/MM/YYYY" class="w-full px-3 py-2 border rounded-lg text-sm bg-white font-mono">
+</div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span id="bulkStatusInfo" class="text-xs text-slate-500">Belum ada baris yang diproses.</span>
+<div class="flex gap-2">
+<button type="button" onclick="clearBulkRows()" class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold">Bersihkan Tabel</button>
+<button type="button" onclick="parseBulkNames()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Generate &amp; Cocokkan Barang</button>
+</div>
+</div>
+</div>
+</div>
+
+<div class="border rounded-xl overflow-hidden bg-white">
+<div class="px-4 py-2.5 bg-slate-100 border-b flex flex-wrap justify-between items-center gap-2">
+<span class="text-xs font-bold text-slate-700">2. Review &amp; Edit Semua Kolom Sebelum Simpan (<span id="bulkRowCount">0</span> baris)</span>
+<button type="button" onclick="addEmptyBulkRow()" class="px-3 py-1 bg-white hover:bg-slate-50 border rounded-lg text-xs font-semibold text-slate-700">+ Tambah Baris Kosong</button>
+</div>
+<div class="overflow-x-auto max-h-[42vh]">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b bg-slate-50 text-[11px] uppercase text-slate-600">
+<th class="p-2 w-10 text-center">No</th>
+<th class="p-2 min-w-[180px]">Nama Barang *</th>
+<th class="p-2 min-w-[120px]">ID SPPG *</th>
+<th class="p-2 min-w-[130px]">Jenis Barang</th>
+<th class="p-2 min-w-[140px]">Kategori Barang</th>
+<th class="p-2 min-w-[140px]">Kategori LPDH</th>
+<th class="p-2 min-w-[100px]">Satuan</th>
+<th class="p-2 min-w-[120px]">Harga Satuan</th>
+<th class="p-2 min-w-[185px]">ID Suplier (Dropdown)</th>
+<th class="p-2 min-w-[145px]">Tgl Update Harga</th>
+<th class="p-2 w-10 text-center">Aksi</th>
+</tr>
+</thead>
+<tbody id="bulkPreviewBody" class="text-xs divide-y">
+<tr><td colspan="11" class="p-6 text-center text-slate-400">Tempelkan nama barang di atas lalu klik <strong>Generate &amp; Cocokkan Barang</strong>.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<div class="px-6 py-4 bg-slate-50 border-t flex justify-between items-center">
+<span class="text-xs text-slate-500">* Tanggal bisa diketik/copas (<span class="font-mono">YYYY-MM-DD</span> atau <span class="font-mono">DD/MM/YYYY</span>) atau dikosongkan.</span>
+<div class="flex gap-3">
+<button type="button" onclick="closeBulkInputModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg text-sm font-semibold">Tutup</button>
+<button type="button" id="btnSimpanBulkBarang" onclick="saveBulkBarang()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold"><i class="fa-solid fa-floppy-disk mr-1.5"></i>Simpan Semua Baris</button>
+</div>
+</div>
+</div>
 </div>
 
 <div id="editModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4 overflow-y-auto">
@@ -91,6 +176,7 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 let izinHalaman = { can_view:true, can_add:true, can_edit:false, can_delete:true };
 let allBarangData = [], allSuplierRaw = [], allSuplierList = [], suplierMap = {};
 let currentProfil = null, currentIdSppg = '';
+let bulkRowsData = [];
 const manualSuplierByBarangId = {};
 
 function normalizeKey(k){ return k==null?'':String(k).trim(); }
@@ -102,11 +188,18 @@ function hasAllSppgAccess(){
   return role === 'superuser' || role === 'admin';
 }
 
+function escapeAttr(val){
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function parseFlexibleDateToIso(rawVal){
   const s = normalizeKey(rawVal);
   if(!s) return '';
 
-  // Format YYYY-MM-DD atau YYYY/MM/DD
   let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
   if(m){
     const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
@@ -116,7 +209,6 @@ function parseFlexibleDateToIso(rawVal){
     return null;
   }
 
-  // Format DD/MM/YYYY atau DD-MM-YYYY
   m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
   if(m){
     const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
@@ -223,11 +315,9 @@ function findMatchingSuplier(rawInput){
   if(!clean) return null;
   const lower = clean.toLowerCase();
 
-  // Cocokkan nama toko persis dulu di daftar yang difilter
   let match = allSuplierList.find(s => normalizeKey(s.namatoko).toLowerCase() === lower);
   if(match) return match;
 
-  // Cocokkan format "Nama Toko (ID)" bila user memilih atau mengetik begitu
   const parenMatch = clean.match(/^(.*?)\s*\(([^()]+)\)$/);
   if(parenMatch){
     const tokoPart = normalizeKey(parenMatch[1]).toLowerCase();
@@ -239,13 +329,34 @@ function findMatchingSuplier(rawInput){
     if(match) return match;
   }
 
-  // Cocokkan ID suplier persis
   match = allSuplierList.find(s => normalizeKey(s.idsuplier).toLowerCase() === lower);
   if(match) return match;
 
-  // Fallback ke semua suplier raw bila nama toko cocok persis
   match = allSuplierRaw.find(s => normalizeKey(s.namatoko).toLowerCase() === lower);
   return match || null;
+}
+
+function resolveValidSuplierId(rawIdOrName, targetSppg = ''){
+  const clean = normalizeKey(rawIdOrName);
+  if(!clean) return '';
+  const lower = clean.toLowerCase();
+  const sppgNorm = normSppg(targetSppg);
+
+  const pool = sppgNorm
+    ? allSuplierRaw.filter(s => !s.idsppg || normSppg(s.idsppg) === sppgNorm)
+    : allSuplierRaw;
+
+  let match = pool.find(s =>
+    normalizeKey(s.idsuplier).toLowerCase() === lower ||
+    normalizeKey(s.namatoko).toLowerCase() === lower
+  );
+  if(match) return normalizeKey(match.idsuplier);
+
+  match = allSuplierRaw.find(s =>
+    normalizeKey(s.idsuplier).toLowerCase() === lower ||
+    normalizeKey(s.namatoko).toLowerCase() === lower
+  );
+  return match ? normalizeKey(match.idsuplier) : '';
 }
 
 function onSuplierInputChange(val){
@@ -375,7 +486,10 @@ async function checkAuthAndLoad(){
   const roleText = {superuser:'Superuser',admin:'Admin',ka_plo_pic:'KA PLO / PIC',asistenlapangan:'Asisten Lapangan'}[profil.role] || 'Aktif';
   document.getElementById('userRoleLabel').textContent = (!hasAllSppgAccess() && currentIdSppg) ? `${roleText} (${currentIdSppg})` : roleText;
 
-  if(!izinHalaman.can_add) document.getElementById('btnTambahBarang').style.display='none';
+  if(!izinHalaman.can_add){
+    document.getElementById('btnTambahBarang').style.display='none';
+    document.getElementById('btnInputMasal').style.display='none';
+  }
   if(!izinHalaman.can_delete) document.getElementById('thCheckbox').style.display='none';
 
   if(isSuperuser()){
@@ -454,6 +568,334 @@ function resolveNamaSuplier(item){
   return manualCache || directField || '-';
 }
 
+/* ================= INPUT MASAL EXCEL ================= */
+function getInitialBulkSppg(){
+  if(!hasAllSppgAccess() && currentIdSppg){
+    return normSppg(currentIdSppg);
+  }
+  const selSppg = normSppg(document.getElementById('filterSppg')?.value || 'ALL');
+  if(selSppg && selSppg !== 'ALL') return selSppg;
+  return '';
+}
+
+function findBarangMatchForBulk(namaBarang, preferredSppg = ''){
+  const target = normalizeKey(namaBarang).toLowerCase();
+  if(!target) return null;
+  const sppgNorm = normSppg(preferredSppg);
+
+  if(sppgNorm){
+    const sameSppg = allBarangData.find(i =>
+      normSppg(i.idsppg) === sppgNorm &&
+      normalizeKey(i.namabarang).toLowerCase() === target
+    );
+    if(sameSppg) return sameSppg;
+  }
+
+  return allBarangData.find(i => normalizeKey(i.namabarang).toLowerCase() === target) || null;
+}
+
+function buildBulkRowFromName(namaBarang, preferredSppg = '', defaultIsoDate = ''){
+  const cleanName = normalizeKey(namaBarang);
+  const matchedBarang = findBarangMatchForBulk(cleanName, preferredSppg);
+
+  let sppgVal = '';
+  if(!hasAllSppgAccess() && currentIdSppg){
+    sppgVal = normSppg(currentIdSppg);
+  } else if(preferredSppg){
+    sppgVal = normSppg(preferredSppg);
+  } else if(matchedBarang && matchedBarang.idsppg){
+    sppgVal = normSppg(matchedBarang.idsppg);
+  }
+
+  const matchedSupId = matchedBarang
+    ? resolveValidSuplierId(matchedBarang.idsuplier, sppgVal)
+    : '';
+
+  const tglVal = matchedBarang
+    ? (matchedBarang.tanggalupadateharga ? String(matchedBarang.tanggalupadateharga).slice(0, 10) : (defaultIsoDate || ''))
+    : (defaultIsoDate || '');
+
+  return {
+    _uid: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    matched: Boolean(matchedBarang),
+    namabarang: cleanName,
+    idsppg: sppgVal,
+    jenisbarang: matchedBarang ? (matchedBarang.jenisbarang || '') : '',
+    kategoribarang: matchedBarang ? (matchedBarang.kategoribarang || '') : '',
+    kategorilpdh: matchedBarang ? (matchedBarang.kategorilpdh || '') : '',
+    satuan: matchedBarang ? (matchedBarang.satuan || '') : '',
+    hargasatuan: matchedBarang && matchedBarang.hargasatuan != null ? String(matchedBarang.hargasatuan) : '',
+    idsuplier: matchedSupId,
+    tanggalupadateharga: tglVal
+  };
+}
+
+function openBulkInputModal(){
+  if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  if(allSuplierRaw.length === 0) fetchSuplierList();
+
+  const initialSppg = getInitialBulkSppg();
+  const sppgInp = document.getElementById('bulkDefaultSppg');
+  sppgInp.value = initialSppg;
+  if(!hasAllSppgAccess() && currentIdSppg){
+    sppgInp.readOnly = true;
+    sppgInp.classList.add('bg-slate-100');
+  } else {
+    sppgInp.readOnly = false;
+    sppgInp.classList.remove('bg-slate-100');
+  }
+
+  document.getElementById('bulkDefaultTanggal').value = '';
+  document.getElementById('bulkPasteArea').value = '';
+  bulkRowsData = [];
+  renderBulkPreviewTable();
+  document.getElementById('bulkInputModal').classList.remove('hidden');
+}
+
+function closeBulkInputModal(){
+  document.getElementById('bulkInputModal').classList.add('hidden');
+}
+
+function parseBulkNames(){
+  const rawText = document.getElementById('bulkPasteArea').value || '';
+  const lines = rawText
+    .split(/\r?\n/)
+    .map(line => normalizeKey(line.split('\t')[0]))
+    .filter(Boolean);
+
+  if(lines.length === 0){
+    alert('Silakan tempelkan minimal satu Nama Barang dari Excel terlebih dahulu.');
+    return;
+  }
+
+  const preferredSppg = (!hasAllSppgAccess() && currentIdSppg)
+    ? normSppg(currentIdSppg)
+    : normSppg(document.getElementById('bulkDefaultSppg').value);
+
+  const rawDefDate = document.getElementById('bulkDefaultTanggal').value;
+  const parsedDefDate = parseFlexibleDateToIso(rawDefDate);
+  if(normalizeKey(rawDefDate) && parsedDefDate === null){
+    alert('Format Tanggal Update Default tidak valid. Gunakan YYYY-MM-DD atau DD/MM/YYYY.');
+    return;
+  }
+
+  bulkRowsData = lines.map(name => buildBulkRowFromName(name, preferredSppg, parsedDefDate || ''));
+  renderBulkPreviewTable();
+}
+
+function addEmptyBulkRow(){
+  const preferredSppg = (!hasAllSppgAccess() && currentIdSppg)
+    ? normSppg(currentIdSppg)
+    : normSppg(document.getElementById('bulkDefaultSppg').value);
+
+  bulkRowsData.push({
+    _uid: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    matched: false,
+    namabarang: '',
+    idsppg: preferredSppg,
+    jenisbarang: '',
+    kategoribarang: '',
+    kategorilpdh: '',
+    satuan: '',
+    hargasatuan: '',
+    idsuplier: '',
+    tanggalupadateharga: ''
+  });
+  renderBulkPreviewTable();
+}
+
+function removeBulkRow(idx){
+  bulkRowsData.splice(idx, 1);
+  renderBulkPreviewTable();
+}
+
+function clearBulkRows(){
+  bulkRowsData = [];
+  renderBulkPreviewTable();
+}
+
+function buildSuplierSelectOptions(selectedId, rowSppg){
+  const sppgNorm = normSppg(rowSppg);
+  const candidates = sppgNorm
+    ? allSuplierRaw.filter(s => !s.idsppg || normSppg(s.idsppg) === sppgNorm)
+    : allSuplierRaw;
+
+  const list = (candidates.length > 0 ? candidates : allSuplierRaw)
+    .slice()
+    .sort((a,b)=>(a.namatoko||'').toLowerCase().localeCompare((b.namatoko||'').toLowerCase()));
+
+  const selNorm = normId(selectedId);
+  const optionsHtml = ['<option value="">-- Pilih Suplier --</option>'];
+  let foundSelected = false;
+
+  list.forEach(sup => {
+    const idVal = normalizeKey(sup.idsuplier);
+    const nama = normalizeKey(sup.namatoko || idVal);
+    const isSel = selNorm && normId(idVal) === selNorm;
+    if(isSel) foundSelected = true;
+    optionsHtml.push(`<option value="${escapeAttr(idVal)}" ${isSel ? 'selected' : ''}>${escapeAttr(nama)} (${escapeAttr(idVal)})</option>`);
+  });
+
+  if(selectedId && !foundSelected){
+    optionsHtml.push(`<option value="${escapeAttr(selectedId)}" selected>${escapeAttr(selectedId)}</option>`);
+  }
+
+  return optionsHtml.join('');
+}
+
+function onBulkFieldChange(idx, field, val){
+  const row = bulkRowsData[idx];
+  if(!row) return;
+
+  if(field === 'namabarang'){
+    row.namabarang = val;
+    const matched = findBarangMatchForBulk(val, row.idsppg);
+    if(matched){
+      row.matched = true;
+      if(!row.idsppg && matched.idsppg) row.idsppg = normSppg(matched.idsppg);
+      row.jenisbarang = matched.jenisbarang || '';
+      row.kategoribarang = matched.kategoribarang || '';
+      row.kategorilpdh = matched.kategorilpdh || '';
+      row.satuan = matched.satuan || '';
+      row.hargasatuan = matched.hargasatuan != null ? String(matched.hargasatuan) : '';
+      row.idsuplier = resolveValidSuplierId(matched.idsuplier, row.idsppg);
+      row.tanggalupadateharga = matched.tanggalupadateharga ? String(matched.tanggalupadateharga).slice(0, 10) : '';
+      renderBulkPreviewTable();
+    }
+    return;
+  }
+
+  if(field === 'idsppg'){
+    row.idsppg = (!hasAllSppgAccess() && currentIdSppg) ? normSppg(currentIdSppg) : normSppg(val);
+    renderBulkPreviewTable();
+    return;
+  }
+
+  row[field] = val;
+}
+
+function renderBulkPreviewTable(){
+  const tbody = document.getElementById('bulkPreviewBody');
+  const countEl = document.getElementById('bulkRowCount');
+  const statusEl = document.getElementById('bulkStatusInfo');
+
+  countEl.textContent = bulkRowsData.length;
+  const matchedCount = bulkRowsData.filter(r => r.matched).length;
+  const unmatchedCount = bulkRowsData.length - matchedCount;
+  statusEl.textContent = bulkRowsData.length > 0
+    ? `Total ${bulkRowsData.length} baris (${matchedCount} cocok di database, ${unmatchedCount} baru/manual).`
+    : 'Belum ada baris yang diproses.';
+
+  if(bulkRowsData.length === 0){
+    tbody.innerHTML = `<tr><td colspan="11" class="p-6 text-center text-slate-400">Tempelkan nama barang di atas lalu klik <strong>Generate &amp; Cocokkan Barang</strong>.</td></tr>`;
+    return;
+  }
+
+  const sppgReadonlyAttr = (!hasAllSppgAccess() && currentIdSppg) ? 'readonly' : '';
+  const sppgReadonlyClass = (!hasAllSppgAccess() && currentIdSppg) ? 'bg-slate-100' : 'bg-white';
+
+  tbody.innerHTML = '';
+  bulkRowsData.forEach((row, idx) => {
+    const tr = document.createElement('tr');
+    tr.className = row.matched ? 'hover:bg-emerald-50/30' : 'hover:bg-amber-50/40';
+    tr.innerHTML = `
+      <td class="p-2 text-center text-slate-500 font-semibold">${idx + 1}</td>
+      <td class="p-2"><input type="text" value="${escapeAttr(row.namabarang)}" onchange="onBulkFieldChange(${idx}, 'namabarang', this.value)" class="w-full px-2 py-1.5 border rounded font-semibold ${row.matched ? 'border-emerald-300 bg-emerald-50/30' : 'border-amber-300 bg-amber-50/30'}"></td>
+      <td class="p-2"><input type="text" value="${escapeAttr(row.idsppg)}" list="listSppg" ${sppgReadonlyAttr} onchange="onBulkFieldChange(${idx}, 'idsppg', this.value)" class="w-full px-2 py-1.5 border rounded font-mono ${sppgReadonlyClass}"></td>
+      <td class="p-2"><input type="text" value="${escapeAttr(row.jenisbarang)}" list="listJenisBarang" oninput="onBulkFieldChange(${idx}, 'jenisbarang', this.value)" class="w-full px-2 py-1.5 border rounded bg-white"></td>
+      <td class="p-2"><input type="text" value="${escapeAttr(row.kategoribarang)}" oninput="onBulkFieldChange(${idx}, 'kategoribarang', this.value)" class="w-full px-2 py-1.5 border rounded bg-white"></td>
+      <td class="p-2"><input type="text" value="${escapeAttr(row.kategorilpdh)}" oninput="onBulkFieldChange(${idx}, 'kategorilpdh', this.value)" class="w-full px-2 py-1.5 border rounded bg-white"></td>
+      <td class="p-2"><input type="text" value="${escapeAttr(row.satuan)}" list="listSatuan" oninput="onBulkFieldChange(${idx}, 'satuan', this.value)" class="w-full px-2 py-1.5 border rounded bg-white"></td>
+      <td class="p-2"><input type="number" step="0.01" value="${escapeAttr(row.hargasatuan)}" oninput="onBulkFieldChange(${idx}, 'hargasatuan', this.value)" class="w-full px-2 py-1.5 border rounded bg-white text-right"></td>
+      <td class="p-2"><select onchange="onBulkFieldChange(${idx}, 'idsuplier', this.value)" class="w-full px-2 py-1.5 border rounded bg-white">${buildSuplierSelectOptions(row.idsuplier, row.idsppg)}</select></td>
+      <td class="p-2"><input type="text" value="${escapeAttr(row.tanggalupadateharga)}" placeholder="YYYY-MM-DD" onchange="onBulkFieldChange(${idx}, 'tanggalupadateharga', this.value)" class="w-full px-2 py-1.5 border rounded bg-white font-mono"></td>
+      <td class="p-2 text-center"><button type="button" onclick="removeBulkRow(${idx})" title="Hapus baris" class="text-red-500 hover:text-red-700 px-1.5 py-1"><i class="fa-solid fa-trash"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+async function saveBulkBarang(){
+  if(!izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+  if(bulkRowsData.length === 0){
+    alert('Tidak ada baris data untuk disimpan.');
+    return;
+  }
+
+  const payloads = [];
+  for(let i = 0; i < bulkRowsData.length; i++){
+    const r = bulkRowsData[i];
+    const nama = normalizeKey(r.namabarang);
+    if(!nama){
+      alert(`Baris ke-${i + 1}: Nama Barang wajib diisi.`);
+      return;
+    }
+
+    const sppg = (!hasAllSppgAccess() && currentIdSppg)
+      ? normSppg(currentIdSppg)
+      : normSppg(r.idsppg);
+    if(!sppg){
+      alert(`Baris ke-${i + 1} (${nama}): Kode SPPG (idsppg) wajib diisi.`);
+      return;
+    }
+
+    const parsedDate = parseFlexibleDateToIso(r.tanggalupadateharga);
+    if(parsedDate === null){
+      alert(`Baris ke-${i + 1} (${nama}): Format Tanggal Update Harga tidak valid. Gunakan YYYY-MM-DD atau DD/MM/YYYY.`);
+      return;
+    }
+
+    const hargaNum = r.hargasatuan !== '' && r.hargasatuan != null ? parseFloat(r.hargasatuan) : 0;
+
+    payloads.push({
+      idsppg: sppg,
+      idsuplier: normalizeKey(r.idsuplier) || null,
+      jenisbarang: normalizeKey(r.jenisbarang) || null,
+      kategoribarang: normalizeKey(r.kategoribarang) || null,
+      kategorilpdh: normalizeKey(r.kategorilpdh) || null,
+      namabarang: nama,
+      satuan: normalizeKey(r.satuan) || null,
+      hargasatuan: Number.isNaN(hargaNum) ? 0 : hargaNum,
+      tanggalupadateharga: parsedDate || null
+    });
+  }
+
+  const btn = document.getElementById('btnSimpanBulkBarang');
+  const origHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Menyimpan...';
+
+  let berhasil = 0;
+  const gagalList = [];
+
+  for(let i = 0; i < payloads.length; i++){
+    const p = payloads[i];
+    let { error } = await _supabase.rpc('save_master_barang', { p_id: null, p_data: p });
+    if(error && error.message.includes('p_id')){
+      const r2 = await _supabase.rpc('save_master_barang', { p_data: p });
+      error = r2.error;
+    }
+    if(error){
+      gagalList.push(`Baris ${i + 1} (${p.namabarang}): ${error.message}`);
+    } else {
+      berhasil++;
+    }
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = origHtml;
+
+  await fetchBarangData();
+
+  if(gagalList.length > 0){
+    alert(`Berhasil menyimpan ${berhasil} dari ${payloads.length} baris.\n\nKendala:\n${gagalList.join('\n')}`);
+  } else {
+    alert(`Berhasil menyimpan seluruh ${berhasil} data barang!`);
+    closeBulkInputModal();
+  }
+}
+
+/* ================= TABEL & FORM SATUAN ================= */
 function renderTable(data){
   const tbody=document.getElementById('barangTableBody');
   document.getElementById('selectAllCheckbox').checked=false;
