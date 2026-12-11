@@ -47,6 +47,21 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
     return String(raw || '').slice(0, 10);
   }
 
+  function formatTglHurufAman(tgl) {
+    if (!tgl) return '-';
+    if (typeof formatTanggalBulanHuruf === 'function') {
+      return formatTanggalBulanHuruf(tgl);
+    }
+    return String(tgl);
+  }
+
+  function formatRentangPeriode(tglAwal, tglAkhir) {
+    const awalText = tglAwal ? formatTglHurufAman(tglAwal) : 'Awal';
+    const akhirText = tglAkhir ? formatTglHurufAman(tglAkhir) : 'Akhir';
+    if (!tglAwal && !tglAkhir) return 'Periode Semua Tanggal';
+    return `Periode ${awalText} s.d. ${akhirText}`;
+  }
+
   function parseYmdToUtcMs(ymd) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim().slice(0, 10));
     if (!match) return null;
@@ -287,7 +302,7 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
       html: `
         <div style="margin-top:16px;width:100%;box-sizing:border-box;">
           <div style="font-weight:700;color:#0f172a;margin-bottom:5px;font-size:9.5pt;">${rptEscape(title)}</div>
-          <table style="width:100%;max-width:100%;border-collapse:collapse;border:1px solid #94a3b8;color:#0f172a;font-size:8pt;table-layout:auto;box-sizing:border-box;">
+          <table style="width:100%;max-width:100%;border-collapse:collapse:1px solid #94a3b8;color:#0f172a;font-size:8pt;table-layout:auto;box-sizing:border-box;">
             <thead>
               <tr style="background:#f1f5f9;font-weight:700;text-align:center;">
                 <th style="border:1px solid #94a3b8;padding:5px 5px;">No</th>
@@ -312,11 +327,9 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
     };
   }
 
-  function buildFooterRabHtml(sppg, tglAkhir, pejabat) {
+  function buildFooterRabHtml(sppg, tglAwal, pejabat) {
     const kab = (sppg && sppg.kabupaten) ? sppg.kabupaten : 'Pangandaran';
-    const tglText = typeof formatTanggalBulanHuruf === 'function'
-      ? formatTanggalBulanHuruf(tglAkhir)
-      : (tglAkhir || '-');
+    const tglText = formatTglHurufAman(tglAwal);
 
     const kepala = (pejabat && pejabat.kepalaSppg) || { nama: '____________________', nik: '____________________' };
     const pic = (pejabat && pejabat.picYayasan) || { nama: '____________________', nik: '____________________' };
@@ -458,9 +471,7 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
     appendRincianSection('6. Rab Insentif SPPG', rincianIns);
 
     const kab = (sppg && sppg.kabupaten) ? sppg.kabupaten : 'Pangandaran';
-    const tglTtd = typeof formatTanggalBulanHuruf === 'function'
-      ? formatTanggalBulanHuruf(tglAkhir)
-      : (tglAkhir || '-');
+    const tglTtd = formatTglHurufAman(tglAwal);
     const kepala = (pejabat && pejabat.kepalaSppg) || { nama: '____________________', nik: '____________________' };
     const pic = (pejabat && pejabat.picYayasan) || { nama: '____________________', nik: '____________________' };
     const plo = (pejabat && pejabat.ploKeuangan) || { nama: '____________________', nik: '____________________' };
@@ -561,6 +572,12 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
       const belumOperasional = paguOperasional - rabOperasional;
       const belumInsentif = paguInsentif - rabInsentif;
       const belumTotal = paguTotal - rabTotal;
+
+      const periodeHeadingHtml = `
+        <div style="text-align:center;font-weight:600;color:#0f172a;font-size:9.5pt;margin-top:3px;">
+          ${rptEscape(formatRentangPeriode(tglAwal, tglAkhir))}
+        </div>
+      `;
 
       const infoHariHtml = jumlahHari > 1
         ? `<div style="font-size:7pt;color:#475569;margin-bottom:4px;">(${jumlahHari} hari: ${rptEscape(tglAwal)} s/d ${rptEscape(tglAkhir)})</div>`
@@ -664,8 +681,8 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
 
       return {
         count: totalBaris,
-        customFooterHtml: buildFooterRabHtml(null, tglAkhir, pejabat),
-        attachFooter: (sppg) => buildFooterRabHtml(sppg, tglAkhir, pejabat),
+        customFooterHtml: buildFooterRabHtml(null, tglAwal, pejabat),
+        attachFooter: (sppg) => buildFooterRabHtml(sppg, tglAwal, pejabat),
         excelPayload: {
           tglAwal,
           tglAkhir,
@@ -700,6 +717,7 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
             <div style="text-align:center;font-weight:700;text-decoration:underline;text-transform:uppercase;color:#0f172a;font-size:11.5pt;">
               RENCANA ANGGARAN BIAYA
             </div>
+            ${periodeHeadingHtml}
             <div style="height:8px;"></div>
             ${empatPanelSejajarHtml}
             ${t4.html}
