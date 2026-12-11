@@ -149,7 +149,6 @@
                     </p>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <!-- Filter ID SPPG Khusus Superuser (disembunyikan default untuk user cabang) -->
                     <div id="wrapperFilterSppgTarik" class="input-group input-group-sm d-none" style="width: auto; min-width: 230px;">
                         <span class="input-group-text bg-white text-success fw-semibold" title="Filter ID SPPG (Khusus Superuser)">
                             <i class="bi bi-building me-1"></i>SPPG
@@ -219,7 +218,6 @@
                             <i class="bi bi-lightning-charge-fill me-1"></i> Eksekusi
                         </button>
 
-                        <!-- Dropdown Jenis Barang Dinamis -->
                         <div class="input-group" style="max-width: 215px;">
                             <span class="input-group-text bg-light small text-muted"><i class="bi bi-tags"></i></span>
                             <select id="filterJenisBarangSelect" class="form-select form-select-sm bg-light" onchange="terapkanFilter()">
@@ -227,7 +225,6 @@
                             </select>
                         </div>
 
-                        <!-- Dropdown Tanggal BAST Dinamis -->
                         <div class="input-group" style="max-width: 210px;">
                             <span class="input-group-text bg-light small text-muted"><i class="bi bi-calendar-event"></i></span>
                             <select id="filterTanggalSelect" class="form-select form-select-sm bg-light" onchange="terapkanFilter()">
@@ -235,10 +232,18 @@
                             </select>
                         </div>
 
-                        <!-- Search Box -->
                         <div class="input-group" style="max-width: 260px;">
                             <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-search"></i></span>
                             <input type="text" id="filterKeyword" class="form-control border-start-0 bg-light form-control-sm" placeholder="Cari nama maker / BAST / suplier...">
+                        </div>
+
+                        <div class="input-group" style="max-width: 125px;" title="Jumlah baris per halaman">
+                            <select id="pageSizeSelect" class="form-select form-select-sm bg-light" onchange="onPageSizeChange()">
+                                <option value="50" selected>50 baris</option>
+                                <option value="100">100 baris</option>
+                                <option value="250">250 baris</option>
+                                <option value="ALL">Semua</option>
+                            </select>
                         </div>
 
                         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetFilter()" title="Reset Filter">
@@ -279,6 +284,18 @@
                                 <tr><td colspan="16" class="text-center py-4 text-muted">Memuat data dari database...</td></tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+
+                <div id="paginationBar" class="card-footer bg-white py-2 px-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small d-none">
+                    <span class="text-muted" id="paginationInfo">-</span>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="btnPrevPage" onclick="changePage(-1)">
+                            <i class="bi bi-chevron-left"></i> Sebelumnya
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="btnNextPage" onclick="changePage(1)">
+                            Berikutnya <i class="bi bi-chevron-right"></i>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -452,6 +469,19 @@
         let currentUserProfile = null;
         let detailMakerModalInstance = null;
         let eksekusiModalInstance = null;
+        let currentPage = 1;
+        let searchDebounceTimer = null;
+
+        const idrFormatter = new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        });
+
+        const qtyFormatter = new Intl.NumberFormat('id-ID', {
+            maximumFractionDigits: 2
+        });
 
         function escapeHtml(val) {
             return String(val ?? '')
@@ -462,12 +492,7 @@
         }
 
         function formatRupiah(angka) {
-            return new Intl.NumberFormat('id-ID', {
-                style: 'currency',
-                currency: 'IDR',
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 2
-            }).format(Number(angka) || 0);
+            return idrFormatter.format(Number(angka) || 0);
         }
 
         function formatTanggal(dateStr) {
@@ -519,7 +544,6 @@
             if (!currentUserProfile) return false;
             const r = String(currentUserProfile.role || '').toLowerCase();
             if (['superuser', 'super_user', 'super user', 'plokeuangan'].includes(r)) return true;
-            // Jika user tidak terikat ke idsppg cabang mana pun (mode Semua SPPG), tampilkan filter SPPG
             return !currentUserProfile.idsppg;
         }
 
@@ -592,7 +616,12 @@
                 return;
             }
 
-            selectEl.innerHTML = '<option value="">Semua ID SPPG</option>';
+            const frag = document.createDocumentFragment();
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = 'Semua ID SPPG';
+            frag.appendChild(defaultOpt);
+
             (data || []).forEach(row => {
                 const kode = String(row.idsppg ?? '').trim();
                 if (!kode) return;
@@ -600,8 +629,11 @@
                 const opt = document.createElement('option');
                 opt.value = kode;
                 opt.textContent = namaSppg ? `${kode} - ${namaSppg}` : kode;
-                selectEl.appendChild(opt);
+                frag.appendChild(opt);
             });
+
+            selectEl.innerHTML = '';
+            selectEl.appendChild(frag);
         }
 
         function onSppgFilterChange() {
@@ -611,7 +643,25 @@
                 const dipilih = selectEl.value.trim();
                 badgeEl.textContent = dipilih ? `SPPG: ${dipilih}` : 'Semua SPPG';
             }
+            currentPage = 1;
             terapkanFilter();
+        }
+
+        function onPageSizeChange() {
+            currentPage = 1;
+            renderTabelUtama(filteredCurrentData);
+        }
+
+        function changePage(delta) {
+            const pageSizeVal = document.getElementById('pageSizeSelect').value;
+            if (pageSizeVal === 'ALL') return;
+            const pageSize = parseInt(pageSizeVal, 10) || 50;
+            const totalPages = Math.max(1, Math.ceil(filteredCurrentData.length / pageSize));
+            const nextPage = Math.min(totalPages, Math.max(1, currentPage + delta));
+            if (nextPage !== currentPage) {
+                currentPage = nextPage;
+                renderTabelUtama(filteredCurrentData);
+            }
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
@@ -619,7 +669,11 @@
             eksekusiModalInstance = new bootstrap.Modal(document.getElementById('modalEksekusi'));
 
             document.getElementById('filterKeyword').addEventListener('input', () => {
-                terapkanFilter();
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = setTimeout(() => {
+                    currentPage = 1;
+                    terapkanFilter();
+                }, 180);
             });
 
             document.getElementById('btnLogout').addEventListener('click', async () => {
@@ -674,6 +728,7 @@
 
             isiDropdownJenisBarang(globalMaker);
             isiDropdownTanggal(globalMaker);
+            currentPage = 1;
             terapkanFilter();
         }
 
@@ -717,7 +772,12 @@
         function isiDropdownJenisBarang(dataList) {
             const selectEl = document.getElementById('filterJenisBarangSelect');
             const currentValue = selectEl.value;
-            selectEl.innerHTML = '<option value="">Semua Jenis Barang</option>';
+            const frag = document.createDocumentFragment();
+
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = 'Semua Jenis Barang';
+            frag.appendChild(defaultOpt);
 
             const uniqueJenis = [...new Set(dataList
                 .map(item => String(item.jenisbarang ?? '').trim())
@@ -728,8 +788,11 @@
                 const opt = document.createElement('option');
                 opt.value = jenis;
                 opt.textContent = jenis;
-                selectEl.appendChild(opt);
+                frag.appendChild(opt);
             });
+
+            selectEl.innerHTML = '';
+            selectEl.appendChild(frag);
 
             if ([...selectEl.options].some(o => o.value === currentValue)) {
                 selectEl.value = currentValue;
@@ -741,7 +804,12 @@
         function isiDropdownTanggal(dataList) {
             const selectEl = document.getElementById('filterTanggalSelect');
             const currentValue = selectEl.value;
-            selectEl.innerHTML = '<option value="">Semua Tanggal BAST</option>';
+            const frag = document.createDocumentFragment();
+
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = 'Semua Tanggal BAST';
+            frag.appendChild(defaultOpt);
 
             const uniqueDates = [...new Set(dataList
                 .map(item => item.tanggalbast ? String(item.tanggalbast).split('T')[0] : null)
@@ -752,14 +820,17 @@
                 const opt = document.createElement('option');
                 opt.value = tgl;
                 opt.textContent = formatTanggal(tgl);
-                selectEl.appendChild(opt);
+                frag.appendChild(opt);
             });
 
+            selectEl.innerHTML = '';
+            selectEl.appendChild(frag);
             selectEl.value = currentValue;
         }
 
         function filterByPanel(statusType) {
             activePanelFilter = (activePanelFilter === statusType) ? '' : statusType;
+            currentPage = 1;
             terapkanFilter();
         }
 
@@ -829,49 +900,45 @@
         }
 
         function updatePanelStatistik(dataList, filterContext) {
-            const baseList = dataList.filter(item => {
-                const matchSppg = !filterContext.sppgPilihan ||
-                    String(item.idsppg ?? '').trim() === filterContext.sppgPilihan;
+            let sumBelumUsulan = 0;
+            let sumDiusulkan = 0;
+            let sumMaker = 0;
+            let sumAprove = 0;
 
-                const matchKeyword = !filterContext.keyword || [
-                    item.idmaker,
-                    item.idsppg,
-                    item.nomorbast,
-                    item.namamaker,
-                    item.jenisbarang,
-                    item.kategoribarang,
-                    item.namabarang,
-                    item.nama_suplier,
-                    item.namabank_suplier,
-                    item.nomorrekening_suplier
-                ].join(' ').toLowerCase().includes(filterContext.keyword);
-
-                const matchJenis = !filterContext.jenisPilihan ||
-                    String(item.jenisbarang ?? '').trim() === filterContext.jenisPilihan;
-
-                let matchTanggal = true;
+            for (let i = 0; i < dataList.length; i++) {
+                const item = dataList[i];
+                if (filterContext.sppgPilihan && String(item.idsppg ?? '').trim() !== filterContext.sppgPilihan) continue;
+                if (filterContext.jenisPilihan && String(item.jenisbarang ?? '').trim() !== filterContext.jenisPilihan) continue;
                 if (filterContext.tglPilihan) {
                     const itemDate = item.tanggalbast ? String(item.tanggalbast).split('T')[0] : '';
-                    matchTanggal = (itemDate === filterContext.tglPilihan);
+                    if (itemDate !== filterContext.tglPilihan) continue;
                 }
-                return matchSppg && matchKeyword && matchJenis && matchTanggal;
-            });
+                if (filterContext.keyword) {
+                    const hay = [
+                        item.idmaker,
+                        item.idsppg,
+                        item.nomorbast,
+                        item.namamaker,
+                        item.jenisbarang,
+                        item.kategoribarang,
+                        item.namabarang,
+                        item.nama_suplier,
+                        item.namabank_suplier,
+                        item.nomorrekening_suplier
+                    ].join(' ').toLowerCase();
+                    if (!hay.includes(filterContext.keyword)) continue;
+                }
 
-            const sumBelumUsulan = baseList
-                .filter(i => !isSudahUsulan(i))
-                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
+                const nominal = parseFloat(item.jumlah) || 0;
+                const usulan = isSudahUsulan(item);
+                const maker = isSudahMaker(item);
+                const aprove = isSudahAprove(item);
 
-            const sumDiusulkan = baseList
-                .filter(i => isSudahUsulan(i) && !isSudahMaker(i))
-                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
-
-            const sumMaker = baseList
-                .filter(i => isSudahMaker(i) && !isSudahAprove(i))
-                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
-
-            const sumAprove = baseList
-                .filter(i => isSudahAprove(i))
-                .reduce((s, i) => s + (parseFloat(i.jumlah) || 0), 0);
+                if (!usulan) sumBelumUsulan += nominal;
+                else if (!maker) sumDiusulkan += nominal;
+                else if (!aprove) sumMaker += nominal;
+                else sumAprove += nominal;
+            }
 
             document.getElementById('panelBelumUsulan').textContent = formatRupiah(sumBelumUsulan);
             document.getElementById('panelDiusulkanMaker').textContent = formatRupiah(sumDiusulkan);
@@ -882,18 +949,21 @@
         }
 
         function renderGrafikDonut(belum, usulan, maker, aprove) {
-            const ctx = document.getElementById('donutChartStatus').getContext('2d');
+            const values = [belum, usulan, maker, aprove];
 
             if (statusDonutChart) {
-                statusDonutChart.destroy();
+                statusDonutChart.data.datasets[0].data = values;
+                statusDonutChart.update('none');
+                return;
             }
 
+            const ctx = document.getElementById('donutChartStatus').getContext('2d');
             statusDonutChart = new Chart(ctx, {
                 type: 'doughnut',
                 data: {
                     labels: ['Belum Diusulkan', 'Sudah Diusulkan', 'Sudah Maker', 'Sudah Aprove'],
                     datasets: [{
-                        data: [belum, usulan, maker, aprove],
+                        data: values,
                         backgroundColor: ['#6c757d', '#ffc107', '#0d6efd', '#198754'],
                         borderWidth: 2,
                         borderColor: '#ffffff'
@@ -902,6 +972,7 @@
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    animation: false,
                     plugins: {
                         legend: {
                             position: 'right',
@@ -934,6 +1005,7 @@
                 document.getElementById('userSppgBadge').textContent = 'Semua SPPG';
             }
             activePanelFilter = '';
+            currentPage = 1;
             terapkanFilter();
         }
 
@@ -941,21 +1013,50 @@
             const tbody = document.getElementById('tabelMaker');
             const totalInfo = document.getElementById('totalRecordInfo');
             const totalSumEl = document.getElementById('totalSumNominal');
+            const paginationBar = document.getElementById('paginationBar');
+            const paginationInfo = document.getElementById('paginationInfo');
+            const btnPrev = document.getElementById('btnPrevPage');
+            const btnNext = document.getElementById('btnNextPage');
 
             if (!dataList || dataList.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="16" class="text-center text-muted py-4">Tidak ada data maker yang sesuai.</td></tr>`;
                 totalInfo.textContent = '0 transaksi';
                 totalSumEl.textContent = 'Rp 0';
+                paginationBar.classList.add('d-none');
                 return;
             }
 
-            const grandTotal = dataList.reduce((sum, item) => sum + (parseFloat(item.jumlah) || 0), 0);
+            let grandTotal = 0;
+            for (let i = 0; i < dataList.length; i++) {
+                grandTotal += (parseFloat(dataList[i].jumlah) || 0);
+            }
 
-            totalInfo.textContent = `Menampilkan ${dataList.length} baris`;
+            const pageSizeVal = document.getElementById('pageSizeSelect').value;
+            const showAll = pageSizeVal === 'ALL';
+            const pageSize = showAll ? dataList.length : (parseInt(pageSizeVal, 10) || 50);
+            const totalPages = Math.max(1, Math.ceil(dataList.length / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = showAll ? 0 : (currentPage - 1) * pageSize;
+            const endIdx = showAll ? dataList.length : Math.min(dataList.length, startIdx + pageSize);
+            const pageRows = dataList.slice(startIdx, endIdx);
+
+            totalInfo.textContent = showAll
+                ? `Menampilkan ${dataList.length} baris`
+                : `Menampilkan ${pageRows.length} dari ${dataList.length} baris`;
             totalSumEl.textContent = formatRupiah(grandTotal);
 
-            tbody.innerHTML = '';
-            dataList.forEach((item, idx) => {
+            if (!showAll && dataList.length > pageSize) {
+                paginationBar.classList.remove('d-none');
+                paginationInfo.textContent = `Baris ${startIdx + 1}–${endIdx} dari ${dataList.length} (Halaman ${currentPage}/${totalPages})`;
+                btnPrev.disabled = currentPage <= 1;
+                btnNext.disabled = currentPage >= totalPages;
+            } else {
+                paginationBar.classList.add('d-none');
+            }
+
+            const frag = document.createDocumentFragment();
+            pageRows.forEach((item, idx) => {
                 const stUsulan = item.statususulan || (isSudahUsulan(item) ? 'Sudah Diusulkan' : 'Belum Diusulkan');
                 const stMaker = item.statusmaker || (isSudahMaker(item) ? 'Sudah Maker' : 'Belum Maker');
                 const stAprove = item.statusaprove || (isSudahAprove(item) ? 'Sudah Aprove' : 'Belum Aprove');
@@ -975,27 +1076,30 @@
                 const namaMakerText = item.namamaker ? escapeHtml(item.namamaker) : '-';
                 const linkNamaMaker = `<a href="javascript:void(0)" class="link-namamaker" onclick="bukaDetailMaker('${escapeHtml(item.idmaker)}')">${namaMakerText}</a>`;
 
-                tbody.innerHTML += `
-                    <tr>
-                        <td class="text-center text-secondary">${idx + 1}</td>
-                        <td class="font-monospace fw-semibold">${escapeHtml(item.idmaker || '-')}</td>
-                        <td><span class="badge-sppg">${escapeHtml(item.idsppg || '-')}</span></td>
-                        <td class="small">${formatTanggal(item.tanggalbast)}</td>
-                        <td class="font-monospace small">${escapeHtml(item.nomorbast || '-')}</td>
-                        <td>${linkNamaMaker}</td>
-                        <td class="small">${escapeHtml(item.kategoribarang || '-')}</td>
-                        <td class="fw-semibold text-secondary">${escapeHtml(item.nama_suplier || '-')}</td>
-                        <td class="small">${escapeHtml(item.namabank_suplier || '-')}</td>
-                        <td class="font-monospace small">${escapeHtml(item.nomorrekening_suplier || '-')}</td>
-                        <td class="small">${escapeHtml(item.namadirekening_suplier || '-')}</td>
-                        <td class="text-end fw-semibold">${Number(item.quantity || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}</td>
-                        <td class="text-end fw-bold text-success">${formatRupiah(item.jumlah)}</td>
-                        <td class="text-center">${badgeUsulan}</td>
-                        <td class="text-center">${badgeMaker}</td>
-                        <td class="text-center">${badgeAprove}</td>
-                    </tr>
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center text-secondary">${startIdx + idx + 1}</td>
+                    <td class="font-monospace fw-semibold">${escapeHtml(item.idmaker || '-')}</td>
+                    <td><span class="badge-sppg">${escapeHtml(item.idsppg || '-')}</span></td>
+                    <td class="small">${formatTanggal(item.tanggalbast)}</td>
+                    <td class="font-monospace small">${escapeHtml(item.nomorbast || '-')}</td>
+                    <td>${linkNamaMaker}</td>
+                    <td class="small">${escapeHtml(item.kategoribarang || '-')}</td>
+                    <td class="fw-semibold text-secondary">${escapeHtml(item.nama_suplier || '-')}</td>
+                    <td class="small">${escapeHtml(item.namabank_suplier || '-')}</td>
+                    <td class="font-monospace small">${escapeHtml(item.nomorrekening_suplier || '-')}</td>
+                    <td class="small">${escapeHtml(item.namadirekening_suplier || '-')}</td>
+                    <td class="text-end fw-semibold">${qtyFormatter.format(Number(item.quantity || 0))}</td>
+                    <td class="text-end fw-bold text-success">${formatRupiah(item.jumlah)}</td>
+                    <td class="text-center">${badgeUsulan}</td>
+                    <td class="text-center">${badgeMaker}</td>
+                    <td class="text-center">${badgeAprove}</td>
                 `;
+                frag.appendChild(tr);
             });
+
+            tbody.innerHTML = '';
+            tbody.appendChild(frag);
         }
 
         function bukaDetailMaker(idmaker) {
@@ -1012,7 +1116,7 @@
             document.getElementById('viewKategoriBarang').textContent =
                 `${item.kategoribarang || '-'} — ${item.namabarang || '-'}`;
             document.getElementById('viewQuantity').textContent =
-                `${Number(item.quantity || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ${item.satuan || ''}`;
+                `${qtyFormatter.format(Number(item.quantity || 0))} ${item.satuan || ''}`;
             document.getElementById('viewJumlah').textContent = formatRupiah(item.jumlah);
 
             const fields = [
@@ -1090,7 +1194,6 @@
 
             document.getElementById('checkAllModal').checked = false;
             const listCeklisBody = document.getElementById('listCeklisModal');
-            listCeklisBody.innerHTML = '';
 
             if (eligibleRows.length === 0) {
                 listCeklisBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">Tidak ada data dengan data suplier lengkap untuk dieksekusi.</td></tr>`;
@@ -1099,24 +1202,28 @@
                 return;
             }
 
+            const frag = document.createDocumentFragment();
             eligibleRows.forEach(item => {
-                listCeklisBody.innerHTML += `
-                    <tr>
-                        <td class="text-center">
-                            <input type="checkbox" class="form-check-input row-checkbox-modal"
-                                   value="${escapeHtml(item.idmaker)}"
-                                   data-usulan="${isSudahUsulan(item) ? '1' : '0'}"
-                                   data-maker="${isSudahMaker(item) ? '1' : '0'}"
-                                   data-aprove="${isSudahAprove(item) ? '1' : '0'}"
-                                   onchange="updateStatusTombolEksekusi()">
-                        </td>
-                        <td class="small">${formatTanggal(item.tanggalbast)}</td>
-                        <td class="fw-semibold">${escapeHtml(item.namamaker || '-')}</td>
-                        <td>${escapeHtml(item.nama_suplier || '-')}</td>
-                        <td class="text-end fw-bold text-success">${formatRupiah(item.jumlah)}</td>
-                    </tr>
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center">
+                        <input type="checkbox" class="form-check-input row-checkbox-modal"
+                               value="${escapeHtml(item.idmaker)}"
+                               data-usulan="${isSudahUsulan(item) ? '1' : '0'}"
+                               data-maker="${isSudahMaker(item) ? '1' : '0'}"
+                               data-aprove="${isSudahAprove(item) ? '1' : '0'}"
+                               onchange="updateStatusTombolEksekusi()">
+                    </td>
+                    <td class="small">${formatTanggal(item.tanggalbast)}</td>
+                    <td class="fw-semibold">${escapeHtml(item.namamaker || '-')}</td>
+                    <td>${escapeHtml(item.nama_suplier || '-')}</td>
+                    <td class="text-end fw-bold text-success">${formatRupiah(item.jumlah)}</td>
                 `;
+                frag.appendChild(tr);
             });
+
+            listCeklisBody.innerHTML = '';
+            listCeklisBody.appendChild(frag);
 
             updateStatusTombolEksekusi();
             eksekusiModalInstance.show();
