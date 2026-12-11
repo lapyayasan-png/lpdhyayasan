@@ -53,12 +53,26 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 <div class="px-6 py-4 bg-[#49c5b6] text-white flex justify-between"><h3 id="modalTitle" class="font-bold">Form Data Barang</h3><button onclick="closeModal()">✕</button></div>
 <form id="editForm" class="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
 <input type="hidden" id="edit_idmasterbarang">
+<input type="hidden" id="edit_namasuplier_manual">
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 <div><label class="block text-xs font-bold text-blue-700 mb-1">Nama Barang *</label><input id="edit_namabarang" list="barangList" required placeholder="Pilih atau ketik nama barang baru..." class="w-full px-3 py-2 border-2 border-blue-200 rounded-lg text-sm font-bold bg-blue-50/40" oninput="onNamaBarangChange(this.value)"><datalist id="barangList"></datalist></div>
 <div><label class="block text-xs font-bold text-amber-700 mb-1">Harga Satuan (Rp)</label><input type="number" id="edit_hargasatuan" step="0.01" placeholder="0" class="w-full px-3 py-2 border-2 border-amber-200 rounded-lg text-sm font-bold bg-amber-50/40"></div>
-<div><label class="block text-xs font-bold text-emerald-700 mb-1">Nama Suplier</label><select id="edit_namasuplier_select" onchange="onSuplierSelectChange(this.value)" class="w-full px-3 py-2 border-2 border-emerald-200 rounded-lg text-sm font-bold bg-emerald-50/40"><option value="">-- Pilih Nama Suplier --</option></select><input id="edit_namasuplier_text" readonly class="w-full px-3 py-2 border-2 border-emerald-200 rounded-lg text-sm font-bold bg-emerald-50/40 hidden"><p id="edit_namasuplier_warning" class="text-[11px] text-red-500 mt-1 hidden">Data suplier tidak ditemukan di master_suplier.</p></div>
-<div><label class="block text-xs font-bold text-purple-700 mb-1">Tanggal Update Harga</label><input type="date" id="edit_tanggalupadateharga" class="w-full px-3 py-2 border-2 border-purple-200 rounded-lg text-sm font-bold bg-purple-50/40"></div>
-<div><label class="block text-xs font-semibold mb-1">ID Suplier (Otomatis)</label><input id="edit_idsuplier" readonly placeholder="Otomatis terisi" class="w-full px-3 py-2 border rounded-lg text-sm bg-slate-100"></div>
+<div>
+<label for="edit_namasuplier_input" class="block text-xs font-bold text-emerald-700 mb-1">Nama Suplier (Ketik Manual / Pilih)</label>
+<input id="edit_namasuplier_input" list="suplierList" placeholder="Ketik manual atau pilih nama suplier..." oninput="onSuplierInputChange(this.value)" onchange="onSuplierInputChange(this.value)" class="w-full px-3 py-2 border-2 border-emerald-200 rounded-lg text-sm font-bold bg-emerald-50/40">
+<datalist id="suplierList"></datalist>
+<input id="edit_namasuplier_text" readonly class="w-full px-3 py-2 border-2 border-emerald-200 rounded-lg text-sm font-bold bg-emerald-50/40 hidden">
+<p id="edit_namasuplier_warning" class="text-[11px] text-amber-600 mt-1 hidden">Nama suplier tidak terdaftar di master_suplier (akan disimpan sebagai nama manual).</p>
+</div>
+<div>
+<label for="edit_tanggalupadateharga" class="block text-xs font-bold text-purple-700 mb-1">Tanggal Update Harga (Ketik / Copas / Kalender)</label>
+<div class="flex items-center gap-2">
+<input type="text" id="edit_tanggalupadateharga" placeholder="YYYY-MM-DD atau DD/MM/YYYY" oninput="onTanggalUpdateInput(this.value)" onpaste="setTimeout(() => onTanggalUpdateInput(this.value), 0)" class="w-full px-3 py-2 border-2 border-purple-200 rounded-lg text-sm font-bold bg-purple-50/40 font-mono">
+<input type="date" id="edit_tanggalupadateharga_picker" title="Pilih lewat kalender" onchange="onTanggalPickerChange(this.value)" class="px-2 py-2 border-2 border-purple-200 rounded-lg text-sm bg-purple-50/40 cursor-pointer">
+</div>
+<p id="edit_tanggal_hint" class="text-[11px] text-slate-400 mt-1">Bisa ketik/copas: <span class="font-mono">2026-12-11</span> atau <span class="font-mono">11/12/2026</span></p>
+</div>
+<div><label class="block text-xs font-semibold mb-1">ID Suplier (Otomatis)</label><input id="edit_idsuplier" readonly placeholder="Otomatis terisi jika cocok dengan master" class="w-full px-3 py-2 border rounded-lg text-sm bg-slate-100"></div>
 <div><label class="block text-xs font-semibold mb-1">Kode SPPG (idsppg) *</label><input id="edit_idsppg" required placeholder="Contoh: SPPG01" list="listSppg" oninput="syncFormBySelectedSppg(this.value, true)" onchange="syncFormBySelectedSppg(this.value, true)" class="w-full px-3 py-2 border rounded-lg text-sm"><datalist id="listSppg"></datalist></div>
 <div><label class="block text-xs font-semibold mb-1">Jenis Barang</label><input id="edit_jenisbarang" list="listJenisBarang" placeholder="Jenis barang" class="w-full px-3 py-2 border rounded-lg text-sm"><datalist id="listJenisBarang"><option value="Bahan Baku"></option><option value="Operasional"></option></datalist></div>
 <div><label class="block text-xs font-semibold mb-1">Kategori Barang</label><input id="edit_kategoribarang" placeholder="Kategori barang" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
@@ -77,6 +91,8 @@ input:focus,textarea:focus,select:focus{border-color:#49c5b6!important;box-shado
 let izinHalaman = { can_view:true, can_add:true, can_edit:false, can_delete:true };
 let allBarangData = [], allSuplierRaw = [], allSuplierList = [], suplierMap = {};
 let currentProfil = null, currentIdSppg = '';
+const manualSuplierByBarangId = {};
+
 function normalizeKey(k){ return k==null?'':String(k).trim(); }
 function normId(k){ return normalizeKey(k).toLowerCase(); }
 function normSppg(k){ return normalizeKey(k).toUpperCase(); }
@@ -84,6 +100,72 @@ function isSuperuser(){ return currentProfil && currentProfil.role === 'superuse
 function hasAllSppgAccess(){
   const role = currentProfil && currentProfil.role;
   return role === 'superuser' || role === 'admin';
+}
+
+function parseFlexibleDateToIso(rawVal){
+  const s = normalizeKey(rawVal);
+  if(!s) return '';
+
+  // Format YYYY-MM-DD atau YYYY/MM/DD
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if(m){
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    if(isValidYmd(y, mo, d)){
+      return `${String(y).padStart(4,'0')}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    }
+    return null;
+  }
+
+  // Format DD/MM/YYYY atau DD-MM-YYYY
+  m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if(m){
+    const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+    if(isValidYmd(y, mo, d)){
+      return `${String(y).padStart(4,'0')}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    }
+    return null;
+  }
+
+  return null;
+}
+
+function isValidYmd(y, m, d){
+  if(y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && (dt.getUTCMonth() + 1) === m && dt.getUTCDate() === d;
+}
+
+function onTanggalUpdateInput(val){
+  const picker = document.getElementById('edit_tanggalupadateharga_picker');
+  const hint = document.getElementById('edit_tanggal_hint');
+  const trimmed = normalizeKey(val);
+  if(!trimmed){
+    if(picker) picker.value = '';
+    if(hint){
+      hint.className = 'text-[11px] text-slate-400 mt-1';
+      hint.innerHTML = 'Bisa ketik/copas: <span class="font-mono">2026-12-11</span> atau <span class="font-mono">11/12/2026</span>';
+    }
+    return;
+  }
+  const iso = parseFlexibleDateToIso(trimmed);
+  if(iso){
+    if(picker) picker.value = iso;
+    if(hint){
+      hint.className = 'text-[11px] text-emerald-600 mt-1';
+      hint.textContent = `Format tanggal valid: ${iso}`;
+    }
+  } else {
+    if(hint){
+      hint.className = 'text-[11px] text-amber-600 mt-1';
+      hint.textContent = 'Gunakan format YYYY-MM-DD atau DD/MM/YYYY (contoh: 2026-12-11 atau 11/12/2026)';
+    }
+  }
+}
+
+function onTanggalPickerChange(isoVal){
+  const inp = document.getElementById('edit_tanggalupadateharga');
+  if(inp) inp.value = isoVal || '';
+  onTanggalUpdateInput(isoVal || '');
 }
 
 function getActiveFormSppg(){
@@ -99,9 +181,10 @@ function getActiveFormSppg(){
   return '';
 }
 
-function applySuplierFilterBySppg(targetSppg = '', preserveSelectedId = ''){
-  const sel = document.getElementById('edit_namasuplier_select');
-  if(!sel) return;
+function applySuplierFilterBySppg(targetSppg = '', preserveInputVal = ''){
+  const dl = document.getElementById('suplierList');
+  const inp = document.getElementById('edit_namasuplier_input');
+  if(!dl || !inp) return;
 
   const sppgNorm = normSppg(targetSppg);
   const filteredSup = allSuplierRaw.filter(s => {
@@ -118,26 +201,75 @@ function applySuplierFilterBySppg(targetSppg = '', preserveSelectedId = ''){
   allSuplierList = filteredSup;
   suplierMap = {};
 
-  sel.innerHTML = '<option value="">-- Pilih Nama Suplier --</option>';
+  dl.innerHTML = '';
   filteredSup.forEach(sup=>{
     const idVal = normalizeKey(sup.idsuplier);
-    const nama = sup.namatoko || idVal;
+    const nama = normalizeKey(sup.namatoko || idVal);
     if(idVal) suplierMap[normId(idVal)] = nama;
     const o = document.createElement('option');
-    o.value = idVal;
-    o.textContent = sup.idsppg ? `${nama} (${idVal} • ${sup.idsppg})` : `${nama} (${idVal})`;
-    sel.appendChild(o);
+    o.value = nama;
+    o.label = sup.idsppg ? `${idVal} • ${sup.idsppg}` : idVal;
+    dl.appendChild(o);
   });
 
-  if(preserveSelectedId){
-    const exists = Array.from(sel.options).some(opt => normId(opt.value) === normId(preserveSelectedId));
-    if(exists){
-      sel.value = preserveSelectedId;
-      document.getElementById('edit_idsuplier').value = preserveSelectedId;
-    } else {
-      sel.value = '';
-      document.getElementById('edit_idsuplier').value = '';
-    }
+  if(preserveInputVal){
+    inp.value = preserveInputVal;
+    onSuplierInputChange(preserveInputVal);
+  }
+}
+
+function findMatchingSuplier(rawInput){
+  const clean = normalizeKey(rawInput);
+  if(!clean) return null;
+  const lower = clean.toLowerCase();
+
+  // Cocokkan nama toko persis dulu di daftar yang difilter
+  let match = allSuplierList.find(s => normalizeKey(s.namatoko).toLowerCase() === lower);
+  if(match) return match;
+
+  // Cocokkan format "Nama Toko (ID)" bila user memilih atau mengetik begitu
+  const parenMatch = clean.match(/^(.*?)\s*\(([^()]+)\)$/);
+  if(parenMatch){
+    const tokoPart = normalizeKey(parenMatch[1]).toLowerCase();
+    const idPart = normalizeKey(parenMatch[2]).toLowerCase();
+    match = allSuplierList.find(s =>
+      normalizeKey(s.idsuplier).toLowerCase() === idPart ||
+      normalizeKey(s.namatoko).toLowerCase() === tokoPart
+    );
+    if(match) return match;
+  }
+
+  // Cocokkan ID suplier persis
+  match = allSuplierList.find(s => normalizeKey(s.idsuplier).toLowerCase() === lower);
+  if(match) return match;
+
+  // Fallback ke semua suplier raw bila nama toko cocok persis
+  match = allSuplierRaw.find(s => normalizeKey(s.namatoko).toLowerCase() === lower);
+  return match || null;
+}
+
+function onSuplierInputChange(val){
+  const clean = normalizeKey(val);
+  const idSupEl = document.getElementById('edit_idsuplier');
+  const manualEl = document.getElementById('edit_namasuplier_manual');
+  const warnEl = document.getElementById('edit_namasuplier_warning');
+
+  if(!clean){
+    if(idSupEl) idSupEl.value = '';
+    if(manualEl) manualEl.value = '';
+    if(warnEl) warnEl.classList.add('hidden');
+    return;
+  }
+
+  const matched = findMatchingSuplier(clean);
+  if(matched){
+    if(idSupEl) idSupEl.value = normalizeKey(matched.idsuplier);
+    if(manualEl) manualEl.value = '';
+    if(warnEl) warnEl.classList.add('hidden');
+  } else {
+    if(idSupEl) idSupEl.value = '';
+    if(manualEl) manualEl.value = clean;
+    if(warnEl) warnEl.classList.remove('hidden');
   }
 }
 
@@ -159,8 +291,10 @@ function refreshBarangDatalist(targetSppg = ''){
 
 function syncFormBySelectedSppg(sppgCode, keepCurrentSuplier = false){
   const code = normSppg(sppgCode);
-  const currentSupId = keepCurrentSuplier ? document.getElementById('edit_idsuplier').value : '';
-  applySuplierFilterBySppg(code, currentSupId);
+  const currentSupVal = keepCurrentSuplier
+    ? (document.getElementById('edit_namasuplier_input')?.value || '')
+    : '';
+  applySuplierFilterBySppg(code, currentSupVal);
   refreshBarangDatalist(code);
 }
 
@@ -228,8 +362,6 @@ async function initSppgFilterForAllAccess(sppgMasterRows = [], fallbackRows = []
 }
 
 async function checkAuthAndLoad(){
-  // Sidebar V3 dari sidebar.js, baca sessionStorage (instan, nggak ngedip)
-  // KA PLO di halaman ini otomatis: can_add=false, can_edit=false, can_delete=false (View Only)
   const auth = await initSidebar('master_barang');
   if(!auth) return;
   const profil = auth.profil;
@@ -246,7 +378,6 @@ async function checkAuthAndLoad(){
   if(!izinHalaman.can_add) document.getElementById('btnTambahBarang').style.display='none';
   if(!izinHalaman.can_delete) document.getElementById('thCheckbox').style.display='none';
 
-  // Badge Approve - cuma Superuser
   if(isSuperuser()){
     const { data: menunggu } = await _supabase.rpc('list_semua_user');
     const c = (menunggu||[]).filter(u=>u.status==='menunggu').length;
@@ -280,8 +411,6 @@ async function fetchSuplierList(){
   applySuplierFilterBySppg(getActiveFormSppg());
 }
 
-function onSuplierSelectChange(id){ document.getElementById('edit_idsuplier').value=id||''; }
-
 async function fetchBarangData(){
   const tbody=document.getElementById('barangTableBody');
   document.getElementById('selectAllCheckbox').checked=false; updateBulkDeleteButton();
@@ -307,12 +436,22 @@ function populateDatalist(data){
   [...new Set(rows.map(i=>i.namabarang).filter(Boolean))].forEach(n=>{ const o=document.createElement('option'); o.value=n; dl.appendChild(o); });
 }
 
-function resolveNamaSuplier(idsuplier){
-  if(!idsuplier) return '-';
-  const k=normId(idsuplier);
-  if(suplierMap[k]) return suplierMap[k];
-  const f = allSuplierRaw.find(s=>normId(s.idsuplier)===k) || allSuplierList.find(s=>normId(s.idsuplier)===k);
-  return f ? (f.namatoko||f.idsuplier) : idsuplier;
+function resolveNamaSuplier(item){
+  const idsuplier = typeof item === 'object' && item !== null ? item.idsuplier : item;
+  const barangId = typeof item === 'object' && item !== null ? item.idmasterbarang : '';
+  const manualCache = barangId && manualSuplierByBarangId[String(barangId)] ? manualSuplierByBarangId[String(barangId)] : '';
+  const directField = typeof item === 'object' && item !== null
+    ? (item.namasuplier || item.namatoko || item.nama_suplier || '')
+    : '';
+
+  if(idsuplier){
+    const k=normId(idsuplier);
+    if(suplierMap[k]) return suplierMap[k];
+    const f = allSuplierRaw.find(s=>normId(s.idsuplier)===k) || allSuplierList.find(s=>normId(s.idsuplier)===k);
+    if(f) return f.namatoko || f.idsuplier;
+    return manualCache || directField || idsuplier;
+  }
+  return manualCache || directField || '-';
 }
 
 function renderTable(data){
@@ -324,7 +463,7 @@ function renderTable(data){
     const tr=document.createElement('tr'); tr.className='border-b hover:bg-slate-50';
     const harga=item.hargasatuan ? Number(item.hargasatuan).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}) : 'Rp 0';
     const cb = izinHalaman.can_delete ? `<td class="p-3 text-center"><input type="checkbox" value="${item.idmasterbarang}" onchange="updateBulkDeleteButton()" class="row-checkbox"></td>` : `<td style="display:none"></td>`;
-    tr.innerHTML=`${cb}<td class="p-3 text-slate-500">${index+1}</td><td class="p-3 font-mono text-xs font-semibold">${item.idmasterbarang||'-'}</td><td class="p-3 font-mono text-xs font-semibold text-cyan-700">${item.idsppg||'-'}</td><td class="p-3"><button onclick="openViewModal('${item.idmasterbarang}')" class="text-blue-700 font-bold hover:underline">${item.namabarang||'-'}</button></td><td class="p-3 font-bold text-emerald-700">${resolveNamaSuplier(item.idsuplier)}</td><td class="p-3">${item.kategorilpdh||'-'}</td><td class="p-3">${item.satuan||'-'}</td><td class="p-3 text-right font-bold text-amber-700">${harga}</td><td class="p-3 text-center font-bold text-purple-700 text-xs">${item.tanggalupadateharga?String(item.tanggalupadateharga).slice(0,10):'-'}</td>`;
+    tr.innerHTML=`${cb}<td class="p-3 text-slate-500">${index+1}</td><td class="p-3 font-mono text-xs font-semibold">${item.idmasterbarang||'-'}</td><td class="p-3 font-mono text-xs font-semibold text-cyan-700">${item.idsppg||'-'}</td><td class="p-3"><button onclick="openViewModal('${item.idmasterbarang}')" class="text-blue-700 font-bold hover:underline">${item.namabarang||'-'}</button></td><td class="p-3 font-bold text-emerald-700">${resolveNamaSuplier(item)}</td><td class="p-3">${item.kategorilpdh||'-'}</td><td class="p-3">${item.satuan||'-'}</td><td class="p-3 text-right font-bold text-amber-700">${harga}</td><td class="p-3 text-center font-bold text-purple-700 text-xs">${item.tanggalupadateharga?String(item.tanggalupadateharga).slice(0,10):'-'}</td>`;
     tbody.appendChild(tr);
   });
   updateBulkDeleteButton();
@@ -380,7 +519,11 @@ function setFormDisabled(st){
       i.disabled=st;
     }
   });
-  document.getElementById('edit_namasuplier_select').disabled=st;
+  const supInput = document.getElementById('edit_namasuplier_input');
+  if(supInput) supInput.disabled = st;
+  const picker = document.getElementById('edit_tanggalupadateharga_picker');
+  if(picker) picker.disabled = st;
+
   const sppgInput = document.getElementById('edit_idsppg');
   if(!st && !hasAllSppgAccess() && currentIdSppg){
     sppgInput.readOnly = true;
@@ -396,6 +539,7 @@ function openAddModal(){
   document.getElementById('editForm').reset();
   document.getElementById('edit_idmasterbarang').value='';
   document.getElementById('edit_idsuplier').value='';
+  document.getElementById('edit_namasuplier_manual').value='';
 
   let selectedSppg = '';
   if(!hasAllSppgAccess() && currentIdSppg){
@@ -408,10 +552,10 @@ function openAddModal(){
   }
   document.getElementById('edit_idsppg').value = selectedSppg;
 
-  document.getElementById('edit_namasuplier_select').classList.remove('hidden');
-  document.getElementById('edit_namasuplier_select').disabled=false;
+  document.getElementById('edit_namasuplier_input').classList.remove('hidden');
   document.getElementById('edit_namasuplier_text').classList.add('hidden');
   document.getElementById('edit_namasuplier_warning').classList.add('hidden');
+  onTanggalUpdateInput('');
   setFormDisabled(false);
   syncFormBySelectedSppg(selectedSppg, false);
   document.getElementById('btnSubmitForm').style.display='inline-block';
@@ -432,9 +576,9 @@ async function openViewModal(idmasterbarang){
   document.getElementById('edit_idmasterbarang').value=d.idmasterbarang;
   document.getElementById('edit_idsppg').value=d.idsppg||'';
   document.getElementById('edit_idsuplier').value=d.idsuplier||'';
-  syncFormBySelectedSppg(d.idsppg || '', true);
+  syncFormBySelectedSppg(d.idsppg || '', false);
 
-  const sel=document.getElementById('edit_namasuplier_select'), txt=document.getElementById('edit_namasuplier_text'), warn=document.getElementById('edit_namasuplier_warning');
+  const supInput=document.getElementById('edit_namasuplier_input'), txt=document.getElementById('edit_namasuplier_text'), warn=document.getElementById('edit_namasuplier_warning');
   let nama='-', found=false;
   if(d.idsuplier){
     const rawId = normalizeKey(d.idsuplier);
@@ -454,27 +598,41 @@ async function openViewModal(idmasterbarang){
         suplierMap[k] = nama;
         found = true;
       } else {
-        nama = rawId;
+        nama = manualSuplierByBarangId[String(d.idmasterbarang)] || rawId;
       }
     }
+  } else {
+    const manualVal = manualSuplierByBarangId[String(d.idmasterbarang)] || d.namasuplier || '';
+    if(manualVal){
+      nama = manualVal;
+      found = true;
+    }
   }
-  txt.value=nama; if(d.idsuplier && !found) warn.classList.remove('hidden'); else warn.classList.add('hidden');
+
+  txt.value=nama;
+  supInput.value = nama === '-' ? '' : nama;
+  document.getElementById('edit_namasuplier_manual').value = (!found && nama !== '-') ? nama : '';
+  if(d.idsuplier && !found) warn.classList.remove('hidden'); else warn.classList.add('hidden');
+
   document.getElementById('edit_jenisbarang').value=d.jenisbarang||'';
   document.getElementById('edit_kategoribarang').value=d.kategoribarang||'';
   document.getElementById('edit_kategorilpdh').value=d.kategorilpdh||'';
   document.getElementById('edit_namabarang').value=d.namabarang||'';
   document.getElementById('edit_satuan').value=d.satuan||'';
   document.getElementById('edit_hargasatuan').value=d.hargasatuan||'';
-  document.getElementById('edit_tanggalupadateharga').value=d.tanggalupadateharga?String(d.tanggalupadateharga).slice(0,10):'';
+  const isoTgl = d.tanggalupadateharga ? String(d.tanggalupadateharga).slice(0,10) : '';
+  document.getElementById('edit_tanggalupadateharga').value = isoTgl;
+  onTanggalUpdateInput(isoTgl);
+
   if(izinHalaman.can_edit){
-    sel.classList.remove('hidden'); txt.classList.add('hidden');
-    sel.value=d.idsuplier||'';
+    supInput.classList.remove('hidden'); txt.classList.add('hidden');
+    onSuplierInputChange(supInput.value);
     setFormDisabled(false);
     document.getElementById('btnSubmitForm').style.display='inline-block';
     document.getElementById('btnSubmitForm').textContent='Simpan Perubahan';
     document.getElementById('modalTitle').textContent=`Edit Data Barang (${d.idmasterbarang})`;
   } else {
-    sel.classList.add('hidden'); txt.classList.remove('hidden');
+    supInput.classList.add('hidden'); txt.classList.remove('hidden');
     setFormDisabled(true);
     document.getElementById('btnSubmitForm').style.display='none';
     document.getElementById('modalTitle').textContent=`Detail Data Barang (${d.idmasterbarang})`;
@@ -499,8 +657,11 @@ function onNamaBarangChange(val){
     document.getElementById('edit_satuan').value=f.satuan||'';
     document.getElementById('edit_hargasatuan').value='';
     document.getElementById('edit_tanggalupadateharga').value='';
+    onTanggalUpdateInput('');
     document.getElementById('edit_idsuplier').value='';
-    document.getElementById('edit_namasuplier_select').value='';
+    document.getElementById('edit_namasuplier_input').value='';
+    document.getElementById('edit_namasuplier_manual').value='';
+    document.getElementById('edit_namasuplier_warning').classList.add('hidden');
   }
 }
 function closeModal(){ document.getElementById('editModal').classList.add('hidden'); }
@@ -509,14 +670,38 @@ document.getElementById('editForm').addEventListener('submit', async(e)=>{
   const id = document.getElementById('edit_idmasterbarang').value;
   if(id && !izinHalaman.can_edit){ alert('Kamu tidak punya izin Edit.'); return; }
   if(!id && !izinHalaman.can_add){ alert('Kamu tidak punya izin Tambah.'); return; }
+
+  const rawTgl = document.getElementById('edit_tanggalupadateharga').value;
+  const parsedTgl = parseFlexibleDateToIso(rawTgl);
+  if(parsedTgl === null){
+    alert('Format Tanggal Update Harga tidak valid. Gunakan YYYY-MM-DD atau DD/MM/YYYY.');
+    document.getElementById('edit_tanggalupadateharga').focus();
+    return;
+  }
+
+  const supInputVal = normalizeKey(document.getElementById('edit_namasuplier_input').value);
+  const matchedSup = findMatchingSuplier(supInputVal);
+  const resolvedIdSuplier = matchedSup
+    ? normalizeKey(matchedSup.idsuplier)
+    : (normalizeKey(document.getElementById('edit_idsuplier').value) || null);
+
   const targetIdSppg = (!hasAllSppgAccess() && currentIdSppg) ? currentIdSppg : document.getElementById('edit_idsppg').value;
-  const payload={ idsppg:targetIdSppg, idsuplier:document.getElementById('edit_idsuplier').value||null, jenisbarang:document.getElementById('edit_jenisbarang').value||null, kategoribarang:document.getElementById('edit_kategoribarang').value||null, kategorilpdh:document.getElementById('edit_kategorilpdh').value||null, namabarang:document.getElementById('edit_namabarang').value, satuan:document.getElementById('edit_satuan').value||null, hargasatuan:document.getElementById('edit_hargasatuan').value?parseFloat(document.getElementById('edit_hargasatuan').value):0, tanggalupadateharga:document.getElementById('edit_tanggalupadateharga').value||null };
-  let { error } = await _supabase.rpc('save_master_barang',{p_id: id?String(id):null, p_data:payload});
+  const payload={ idsppg:targetIdSppg, idsuplier:resolvedIdSuplier, jenisbarang:document.getElementById('edit_jenisbarang').value||null, kategoribarang:document.getElementById('edit_kategoribarang').value||null, kategorilpdh:document.getElementById('edit_kategorilpdh').value||null, namabarang:document.getElementById('edit_namabarang').value, satuan:document.getElementById('edit_satuan').value||null, hargasatuan:document.getElementById('edit_hargasatuan').value?parseFloat(document.getElementById('edit_hargasatuan').value):0, tanggalupadateharga:parsedTgl || null };
+  let { data: savedData, error } = await _supabase.rpc('save_master_barang',{p_id: id?String(id):null, p_data:payload});
   if(error && error.message.includes('p_id')){
     const r2 = await _supabase.rpc('save_master_barang',{p_data:payload});
     error = r2.error;
+    savedData = r2.data;
   }
   if(error){ alert('Gagal simpan: '+error.message); return; }
+
+  const savedId = id || (Array.isArray(savedData) ? savedData[0]?.idmasterbarang : savedData?.idmasterbarang) || '';
+  if(!matchedSup && supInputVal && savedId){
+    manualSuplierByBarangId[String(savedId)] = supInputVal;
+  } else if(matchedSup && savedId){
+    delete manualSuplierByBarangId[String(savedId)];
+  }
+
   alert(id ? 'Data barang berhasil diperbarui!' : 'Data barang baru berhasil ditambahkan!'); closeModal(); fetchBarangData();
 });
 document.getElementById('btnLogout').addEventListener('click', async()=>{ sessionStorage.removeItem('lpdh_auth'); await _supabase.auth.signOut(); window.location.replace('../index.html'); });
