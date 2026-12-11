@@ -84,7 +84,7 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 </div>
 </div>
 <div class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-600">
-<div>Format: <code class="font-mono font-bold text-teal-800">001-01/PO/SPPG/XI/2026</code> &bull; Berbeda per <strong>Jenis + Kategori + No. Rekening</strong> &bull; Reset ke <strong>001</strong> per ganti hari Tanggal PO &bull; <strong>Qty</strong> dapat diedit langsung.</div>
+<div>Format: <code class="font-mono font-bold text-teal-800">001-01/PO/SPPG/XI/2026</code> &bull; Berbeda per <strong>SPPG + Jenis + Kategori + Suplier/Rekening</strong> &bull; Reset ke <strong>001</strong> per ganti hari Tanggal PO &bull; <strong>Qty</strong> dapat diedit langsung.</div>
 <div class="font-bold">Total Terfilter: <span id="modalSumNominal" class="text-emerald-600">Rp 0</span></div>
 </div>
 <div class="overflow-x-auto border rounded-lg">
@@ -94,7 +94,7 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 </table>
 </div>
 </div>
-<div class="px-5 py-3.5 bg-slate-50 border-t flex justify-end gap-2.5"><button type="button" onclick="closeModalInputPo()" class="px-4 py-2 bg-slate-200 rounded-lg text-xs font-semibold">Batal</button><button type="button" id="btnSubmitModalPo" onclick="simpanDraftKePoBarang()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-xs font-semibold">Simpan ke PO Barang (<span id="modalSelectedCount">0</span>)</button></div>
+<div class="px-5 py-3.5 bg-slate-50 border-t flex justify-end gap-2.5"><button type="button" onclick="closeModalInputPo()" class="px-4 py-2 bg-slate-200 rounded-lg text-xs font-semibold">Batal</button><button type="button" id="btnSubmitModalPo" onclick="simpanDraftKePoBarang()" class="px-4 py-2 bg-[#49c5b6] text-white rounded-lg text-xs font-semibold"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Simpan ke PO Barang (<span id="modalSelectedCount">0</span>)</button></div>
 </div>
 </div>
 
@@ -136,7 +136,25 @@ const fmtRp = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR
 const fmtTgl = s => { if(!s) return '-'; const [y,m,d]=String(s).split('T')[0].split('-'); return (y&&m&&d)?`${d}/${m}/${y}`:s; };
 const todayJkt = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
 const esc = v => String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const srcKey = (s,id) => `${String(s||'').trim().toLowerCase()}::${String(id||'').trim()}`;
+const normKey = v => String(v||'').trim().replace(/\s+/g,' ').toLowerCase();
+const srcKey = (s,id) => `${normKey(s)}::${String(id||'').trim()}`;
+
+function getSuplierKeyForRow(r){
+  const sup = getSuplierForRow(r);
+  const idSup = normKey(r?.idsuplier || sup?.idsuplier || '');
+  const rek = normKey(r?.nomorrekening_suplier || r?.nomorrekening || sup?.nomorrekening_suplier || '');
+  const toko = normKey(r?.namatoko || sup?.namatoko || '');
+  if(idSup) return `id:${idSup}`;
+  if(rek) return `rek:${rek}`;
+  if(toko) return `toko:${toko}`;
+  return 'tanpa_suplier';
+}
+
+function setSubmitModalButtonLabel(count){
+  const btn = document.getElementById('btnSubmitModalPo');
+  if(!btn) return;
+  btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up mr-1"></i> Simpan ke PO Barang (<span id="modalSelectedCount">${Number(count)||0}</span>)`;
+}
 
 async function checkAuthAndLoad(){
   const auth = await initSidebar('po_barang');
@@ -281,7 +299,11 @@ function hitungNomorPoUntukRows(rows){
     if(!tgl){ r.nomorpo=''; return; }
     if(!seqMap.has(tgl)){ seqMap.set(tgl,0); grpMap.set(tgl,new Map()); }
     const [y,m,d] = tgl.split('-');
-    const key = `${String(r.jenisbarang||'').trim().toLowerCase()}||${String(r.kategoribarang||'').trim().toLowerCase()}||${String(r.nomorrekening_suplier||'').trim().toLowerCase()}`;
+    const sppgKey = normKey(r.idsppg);
+    const jnsKey = normKey(r.jenisbarang);
+    const katKey = normKey(r.kategoribarang);
+    const supKey = getSuplierKeyForRow(r);
+    const key = `${sppgKey}||${jnsKey}||${katKey}||${supKey}`;
     const dm = grpMap.get(tgl);
     let seq = dm.get(key);
     if(!seq){ seq = seqMap.get(tgl)+1; seqMap.set(tgl,seq); dm.set(key,seq); }
@@ -317,20 +339,32 @@ async function openModalInputPo(){
   const defTgl = document.getElementById('modalGlobalTanggalPo').value || '';
   rabFinalRows = filterListSppg(currentProfil, data)
     .filter(i=>!exIds.has(String(i.idrab_sumber||'').trim()) && !exPairs.has(srcKey(i.sumber_rab,i.idrab_sumber)))
-    .sort((a,b)=>String(a.jenisbarang||'').localeCompare(String(b.jenisbarang||'')) || String(a.kategoribarang||'').localeCompare(String(b.kategoribarang||'')) || String(a.nomorrekening_suplier||a.nomorrekening||'').localeCompare(String(b.nomorrekening_suplier||b.nomorrekening||'')) || String(a.tanggal||'').localeCompare(String(b.tanggal||'')) || String(a.idrab_sumber||'').localeCompare(String(b.idrab_sumber||'')))
     .map((i,idx)=>{
+      const sup = getSuplierForRow(i);
       const qty = parseFloat(i.quantity)||0;
       const hr = parseFloat(i.hargasatuan)||0;
       const jml = i.jumlah !== null && i.jumlah !== undefined && i.jumlah !== '' ? (parseFloat(i.jumlah)||0) : Number((qty * hr).toFixed(2));
+      const idSup = i.idsuplier || sup?.idsuplier || '';
+      const rekSup = i.nomorrekening_suplier || i.nomorrekening || sup?.nomorrekening_suplier || '';
+      const namaToko = i.namatoko || sup?.namatoko || '';
       return {
         _uid:`${srcKey(i.sumber_rab,i.idrab_sumber)}__${idx}`, _selected:false,
         idsppg:i.idsppg||'', sumber_rab:i.sumber_rab||'', idrab_sumber:i.idrab_sumber||'', idmasterbarang:i.idmasterbarang||null,
+        idsuplier:idSup,
         tanggal:i.tanggal?String(i.tanggal).split('T')[0]:'', tanggalpo:defTgl, nomorpo:'',
         jenisbarang:i.jenisbarang||'', kategoribarang:i.kategoribarang||'', kategorilpdh:i.kategorilpdh||'',
-        nomorrekening_suplier:i.nomorrekening_suplier||i.nomorrekening||'', namatoko:i.namatoko||'', namabarang:i.namabarang||'',
+        nomorrekening_suplier:rekSup, namatoko:namaToko, namabarang:i.namabarang||'',
         quantity:qty, satuan:i.satuan||'', hargasatuan:hr, jumlah:jml
       };
-    });
+    })
+    .sort((a,b)=>
+      normKey(a.idsppg).localeCompare(normKey(b.idsppg)) ||
+      normKey(a.jenisbarang).localeCompare(normKey(b.jenisbarang)) ||
+      normKey(a.kategoribarang).localeCompare(normKey(b.kategoribarang)) ||
+      getSuplierKeyForRow(a).localeCompare(getSuplierKeyForRow(b)) ||
+      String(a.tanggal||'').localeCompare(String(b.tanggal||'')) ||
+      String(a.idrab_sumber||'').localeCompare(String(b.idrab_sumber||''))
+    );
 
   isiDropdownJenisBarangModal();
   terapkanFilterModalPo();
@@ -340,13 +374,13 @@ function closeModalInputPo(){ document.getElementById('modalInputPO').classList.
 function terapkanFilterModalPo(){
   const s = document.getElementById('modalDariTanggal').value;
   const e = document.getElementById('modalSampaiTanggal').value;
-  const jns = (document.getElementById('modalFilterJenisBarang').value || '').trim().toLowerCase();
+  const jns = normKey(document.getElementById('modalFilterJenisBarang').value);
   const kw = document.getElementById('modalCariKeyword').value.toLowerCase().trim();
 
   modalGridRows = rabFinalRows.filter(r=>
     (!s||(r.tanggal&&r.tanggal>=s)) &&
     (!e||(r.tanggal&&r.tanggal<=e)) &&
-    (!jns||String(r.jenisbarang||'').trim().toLowerCase()===jns) &&
+    (!jns||normKey(r.jenisbarang)===jns) &&
     (!kw||[r.idsppg,r.sumber_rab,r.idrab_sumber,r.nomorpo,r.jenisbarang,r.kategoribarang,r.nomorrekening_suplier,r.namatoko,r.namabarang].join(' ').toLowerCase().includes(kw))
   );
   hitungNomorPoUntukRows(modalGridRows);
@@ -387,7 +421,7 @@ function toggleModalRowSelection(uid, chk){ const t=rabFinalRows.find(r=>r._uid=
 function toggleSelectAllModal(src){ const vis=new Set(modalGridRows.map(r=>r._uid)); rabFinalRows.forEach(r=>{ if(vis.has(r._uid)) r._selected=src.checked; }); renderModalPoGrid(); }
 function updateModalSelectionCounter(){
   const sel = modalGridRows.filter(r=>r._selected);
-  document.getElementById('modalSelectedCount').textContent = sel.length;
+  setSubmitModalButtonLabel(sel.length);
   document.getElementById('checkAllModalPo').checked = modalGridRows.length>0 && sel.length===modalGridRows.length;
 }
 
@@ -415,7 +449,7 @@ async function simpanDraftKePoBarang(){
 
   const btn = document.getElementById('btnSubmitModalPo'); btn.disabled=true; btn.textContent='Menyimpan...';
   const { error } = await _supabase.from('po_barang').insert(payloads);
-  btn.disabled=false; btn.innerHTML=`<i class="fa-solid fa-cloud-arrow-up mr-1"></i> Simpan ke PO Barang (<span id="modalSelectedCount">${sel.length}</span>)`;
+  btn.disabled=false; setSubmitModalButtonLabel(sel.length);
   if(error){ alert('Gagal menyimpan: '+error.message); return; }
   closeModalInputPo(); await loadPoUtama();
   alert(`Berhasil menyimpan ${payloads.length} data ke po_barang!`);
