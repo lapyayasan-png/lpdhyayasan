@@ -142,15 +142,22 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
       ? normSppg(targetSppg)
       : rowSppg;
 
-    if (effectiveSppg && rowSppg && rowSppg !== effectiveSppg) {
-      return { namaPemilik: '____________________', alamatPihakPertama: '-' };
-    }
+    const namaViewSuplier = String(pick(sampleRow, [
+      'nama_suplier', 'namasuplier', 'nama_supplier', 'namasupplier',
+      'pemilik_suplier', 'pemiliksuplier', 'pemilik', 'suplier'
+    ], '')).trim();
+
+    const alamatViewFallback = gabungAlamat([
+      pick(sampleRow, ['alamat_suplier', 'alamatsuplier', 'alamat_supplier', 'alamat'], ''),
+      pick(sampleRow, ['rt_suplier', 'rtsuplier', 'rt_supplier', 'rt'], ''),
+      pick(sampleRow, ['rw_suplier', 'rwsuplier', 'rw_supplier', 'rw'], ''),
+      pick(sampleRow, ['desa_suplier', 'desasuplier', 'desa'], ''),
+      pick(sampleRow, ['kecamatan_suplier', 'kecamatansuplier', 'kecamatan'], ''),
+      pick(sampleRow, ['kabupaten_suplier', 'kabupatensuplier', 'kabupaten'], '')
+    ]);
 
     const idSupRow = String(pick(sampleRow, ['idsuplier', 'id_suplier', 'id_supplier', 'idsupplier'], '')).trim().toLowerCase();
-    const namaSupRow = String(pick(sampleRow, [
-      'pemilik_suplier', 'pemiliksuplier', 'pemilik_supplier', 'pemiliksupplier',
-      'pemilik', 'namasuplier', 'nama_suplier', 'nama_supplier', 'suplier'
-    ], '')).trim().toLowerCase();
+    const namaSupRow = namaViewSuplier.toLowerCase();
 
     const pool = Array.isArray(suplierListSppg) ? suplierListSppg : [];
     const matched = pool.find(s => {
@@ -167,15 +174,19 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
     });
 
     if (!matched) {
-      return { namaPemilik: '____________________', alamatPihakPertama: '-' };
+      return {
+        namaPemilik: namaViewSuplier || '____________________',
+        alamatPihakPertama: alamatViewFallback
+      };
     }
 
-    const namaPemilik = String(pick(matched, [
+    const namaDariMaster = String(pick(matched, [
+      'nama_suplier', 'namasuplier', 'nama_supplier', 'namasupplier',
       'pemilik_suplier', 'pemiliksuplier', 'pemilik_supplier', 'pemiliksupplier',
-      'pemilik', 'namasuplier', 'nama_suplier', 'nama_supplier', 'nama'
-    ], '____________________'));
+      'pemilik', 'nama'
+    ], '')).trim();
 
-    const alamatPihakPertama = gabungAlamat([
+    const alamatDariMaster = gabungAlamat([
       pick(matched, ['alamat_suplier', 'alamatsuplier', 'alamat_supplier', 'alamat'], ''),
       pick(matched, ['rt_supplier', 'rt_suplier', 'rtsuplier', 'rt'], ''),
       pick(matched, ['rw_supplier', 'rwsuplier', 'rw'], ''),
@@ -184,7 +195,10 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
       pick(matched, ['kabupaten_suplier', 'kabupatensuplier', 'kabupaten'], '')
     ]);
 
-    return { namaPemilik, alamatPihakPertama };
+    return {
+      namaPemilik: namaDariMaster || namaViewSuplier || '____________________',
+      alamatPihakPertama: alamatDariMaster !== '-' ? alamatDariMaster : alamatViewFallback
+    };
   }
 
   function extractBastInfo(sampleRow, sppgMaster, kepala, tglAkhirForm, suplierListSppg = [], targetSppg = 'ALL') {
