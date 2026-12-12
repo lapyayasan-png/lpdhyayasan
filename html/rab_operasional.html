@@ -151,7 +151,7 @@ input:not([readonly]):not(:disabled):not([type="checkbox"]):focus,textarea:not([
 <div class="p-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Jumlah Item Pokok/Utama</span><span id="pokokCountData" class="text-lg font-extrabold">0</span></div>
 <div class="p-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-700 text-white flex justify-between items-center"><span class="text-xs font-semibold uppercase">Total Nominal</span><span id="pokokSumJumlah" class="text-lg font-extrabold">Rp 0</span></div>
 </div>
-<p class="text-xs text-slate-500">Harga <strong>Honor Relawan</strong> (sum salary aktif), <strong>Pic Sekolah</strong> & <strong>Pic Posyandu</strong> (sum hargahonorpic aktif dari Master KPM) dihitung otomatis sesuai SPPG. Isi <strong>Quantity</strong> serta data manual bila diperlukan (Quantity 0 tidak akan disimpan).</p>
+<p class="text-xs text-slate-500">Harga <strong>Honor Relawan</strong> (sum salary aktif), <strong>Pic Sekolah</strong> (sum hargahonorpic aktif), & <strong>Pic Posyandu</strong> (sum jumlahpaket × hargahonorpic aktif dari Master KPM) dihitung otomatis sesuai SPPG. Isi <strong>Quantity</strong> serta data manual bila diperlukan (Quantity 0 tidak akan disimpan).</p>
 <div class="overflow-x-auto border border-slate-300 rounded-lg max-h-[380px] overflow-y-auto">
 <table class="excel-grid text-xs">
 <thead class="bg-slate-200 sticky top-0 z-10"><tr><th class="w-9 text-center">#</th><th class="w-40">Nama Barang</th><th class="w-24 text-right">Quantity</th><th class="w-24">Satuan</th><th class="w-28">Jenis</th><th class="w-36">Kat. Barang</th><th class="w-36">Kat. LPDH</th><th class="w-32 text-right">Harga Satuan</th><th class="w-32 text-right">Jumlah (Rp)</th></tr></thead>
@@ -695,6 +695,18 @@ function hitungSumHonorRelawan(idsppg){
     .reduce((s,r)=>s+(parseFloat(r?.salary)||0),0);
 }
 
+function getJumlahPaketKpm(k){
+  if(k?.jumlahpaket !== undefined && k?.jumlahpaket !== null && k?.jumlahpaket !== ''){
+    return parseFloat(k.jumlahpaket) || 0;
+  }
+  if(k?.jumlah_paket !== undefined && k?.jumlah_paket !== null && k?.jumlah_paket !== ''){
+    return parseFloat(k.jumlah_paket) || 0;
+  }
+  const kecil = parseFloat(k?.jumlahpaketkecil ?? k?.jumlah_paket_kecil ?? 0) || 0;
+  const besar = parseFloat(k?.jumlahpaketbesar ?? k?.jumlah_paket_besar ?? 0) || 0;
+  return kecil + besar;
+}
+
 function hitungSumHonorKpm(idsppg, role){
   const targetSppg = normKey(idsppg);
   return masterKpmList
@@ -721,7 +733,14 @@ function hitungSumHonorKpm(idsppg, role){
       }
       return /\b(posyandu|pic posyandu)\b/.test(g);
     })
-    .reduce((s,k)=>s+(parseFloat(k?.hargahonorpic)||0),0);
+    .reduce((s,k)=>{
+      const honor = parseFloat(k?.hargahonorpic) || 0;
+      if(role === 'posyandu'){
+        const jmlPaket = getJumlahPaketKpm(k);
+        return s + (jmlPaket * honor);
+      }
+      return s + honor;
+    },0);
 }
 
 function buildPokokUtamaRows(){
