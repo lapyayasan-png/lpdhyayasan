@@ -33,9 +33,26 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
     return fallback;
   }
 
+  function normPart(v) {
+    return String(v ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
   function getTglPo(row) {
     const raw = pick(row, ['tanggalpo', 'tanggal_po', 'tanggal', 'tgl', 'created_at'], '');
     return String(raw || '').slice(0, 10);
+  }
+
+  function getTglRab(row) {
+    const raw = pick(row, ['tanggal_rab', 'tanggalrab', 'tanggal', 'tgl_rab'], '');
+    return String(raw || '').slice(0, 10);
+  }
+
+  function getGroupKeyPo(row, fallbackIdx = 0) {
+    const tglRab = normPart(getTglRab(row)) || 'tanpa_tgl_rab';
+    const idSup = normPart(pick(row, ['idsuplier', 'id_suplier', 'namasuplier', 'nama_suplier'], '')) || 'tanpa_suplier';
+    const jns = normPart(pick(row, ['jenisbarang', 'jenis_barang'], '')) || 'tanpa_jenis';
+    const noPo = normPart(pick(row, ['nomorpo', 'nomor_po', 'no_po'], '')) || `po_${fallbackIdx}`;
+    return `${tglRab}||${idSup}||${jns}||${noPo}`;
   }
 
   function formatTanggalSlashID(rawDate) {
@@ -110,6 +127,7 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
 
   function extractInfoPo(sampleRow) {
     const tanggalPo = formatTanggalSlashID(getTglPo(sampleRow) || '-');
+    const tanggalRab = formatTanggalSlashID(getTglRab(sampleRow) || '-');
     const nomorPo = String(pick(sampleRow, ['nomorpo', 'nomor_po', 'no_po'], '-'));
     const jenisBarang = String(pick(sampleRow, ['jenisbarang', 'jenis_barang'], '-'));
 
@@ -131,6 +149,7 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
 
     return {
       tanggalPo,
+      tanggalRab,
       nomorPo,
       jenisBarang,
       namaSuplier,
@@ -152,6 +171,11 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
               <td style="padding:1px 8px 1px 0;font-weight:600;color:#0f172a;">Tanggal PO</td>
               <td style="padding:1px 6px 1px 0;color:#0f172a;">:</td>
               <td style="padding:1px 0;font-weight:600;color:#0f172a;">${rptEscape(info.tanggalPo)}</td>
+            </tr>
+            <tr>
+              <td style="padding:1px 8px 1px 0;font-weight:600;color:#0f172a;">Tanggal RAB</td>
+              <td style="padding:1px 6px 1px 0;color:#0f172a;">:</td>
+              <td style="padding:1px 0;font-weight:600;color:#0f172a;">${rptEscape(info.tanggalRab)}</td>
             </tr>
             <tr>
               <td style="padding:1px 8px 1px 0;font-weight:600;color:#0f172a;">Nomor PO</td>
@@ -358,7 +382,7 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
       doc.line((pageWidth - titleW) / 2, y + 1, (pageWidth + titleW) / 2, y + 1);
       y += 7;
 
-      // 3. INFO TANGGAL PO, NOMOR PO, JENIS BARANG & KEPADA SUPLIER
+      // 3. INFO TANGGAL PO, TANGGAL RAB, NOMOR PO, JENIS BARANG & KEPADA SUPLIER
       const info = extractInfoPo(group.sample);
       const labelX = marginX;
       const colonX = marginX + 26;
@@ -372,6 +396,14 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
       doc.text(':', colonX, y);
       doc.setFont('helvetica', 'bold');
       doc.text(info.tanggalPo, valX, y);
+      y += 4.5;
+
+      doc.setFont('helvetica', 'bold');
+      doc.text('Tanggal RAB', labelX, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(':', colonX, y);
+      doc.setFont('helvetica', 'bold');
+      doc.text(info.tanggalRab, valX, y);
       y += 4.5;
 
       doc.setFont('helvetica', 'bold');
@@ -575,6 +607,15 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
         const tglA = getTglPo(a);
         const tglB = getTglPo(b);
         if (tglA !== tglB) return tglA.localeCompare(tglB);
+        const rabA = getTglRab(a);
+        const rabB = getTglRab(b);
+        if (rabA !== rabB) return rabA.localeCompare(rabB);
+        const supA = normPart(pick(a, ['idsuplier', 'id_suplier', 'namasuplier', 'nama_suplier'], ''));
+        const supB = normPart(pick(b, ['idsuplier', 'id_suplier', 'namasuplier', 'nama_suplier'], ''));
+        if (supA !== supB) return supA.localeCompare(supB, 'id', { numeric: true, sensitivity: 'base' });
+        const jnsA = normPart(pick(a, ['jenisbarang', 'jenis_barang'], ''));
+        const jnsB = normPart(pick(b, ['jenisbarang', 'jenis_barang'], ''));
+        if (jnsA !== jnsB) return jnsA.localeCompare(jnsB, 'id', { numeric: true, sensitivity: 'base' });
         const poA = String(pick(a, ['nomorpo', 'nomor_po', 'no_po'], ''));
         const poB = String(pick(b, ['nomorpo', 'nomor_po', 'no_po'], ''));
         return poA.localeCompare(poB, 'id', { numeric: true, sensitivity: 'base' });
@@ -600,7 +641,7 @@ window.REPORT_REGISTRY = window.REPORT_REGISTRY || {};
 
       const groupedMap = new Map();
       rows.forEach((r, idx) => {
-        const keyPo = String(pick(r, ['nomorpo', 'nomor_po', 'no_po'], `__po_${idx}`)).trim();
+        const keyPo = getGroupKeyPo(r, idx);
         if (!groupedMap.has(keyPo)) {
           groupedMap.set(keyPo, { sample: r, items: [] });
         }
